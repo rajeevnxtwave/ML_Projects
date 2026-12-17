@@ -53,25 +53,30 @@ def test_prediction_of_new_child_counts_as_correct(taxonomy_version: TaxonomyVer
     assert not is_prediction_correct(None, "aa-8-1", taxonomy_version)
 
 
-def test_report_accuracy_hierarchy_and_no_category(taxonomy_version: TaxonomyVersion) -> None:
+def test_report_accuracy_hierarchy_and_gap_products(taxonomy_version: TaxonomyVersion) -> None:
+    seed_category_ids = {"aa", "aa-8", "aa-8-1", "aa-8-8", "hg", "hg-1"}
     predictions = [
         prediction("aa-8-1", "aa-8-1"),  # exact
         prediction("aa-8-1", "aa-8-8"),  # wrong leaf, right parent
         prediction("aa-8-1", "hg-1"),  # wrong everywhere
-        prediction(None, None),  # correct "no category"
-        prediction(None, "aa-8-8"),  # missed "no category"
+        prediction("aa-8-1", "hg-1-1"),  # wrong; hg-1-1 is not under the label
+        prediction(None, None),  # gap product correctly left unplaced
+        prediction(None, "aa-8-8"),  # gap product forced into an existing category
+        prediction(None, "hg-1-1"),  # gap product placed in a category added later
     ]
-    report = build_classification_report(predictions, taxonomy_version)
-    assert report.accuracy == pytest.approx(2 / 5)
-    assert report.parent_level_accuracy == pytest.approx(3 / 5)
-    assert report.top_level_accuracy == pytest.approx(3 / 5)
-    assert report.no_category_recall == pytest.approx(1 / 2)
+    report = build_classification_report(predictions, taxonomy_version, seed_category_ids)
+    assert report.labelled_product_count == 4
+    assert report.accuracy == pytest.approx(1 / 4)
+    assert report.parent_level_accuracy == pytest.approx(2 / 4)
+    assert report.top_level_accuracy == pytest.approx(2 / 4)
+    assert report.no_category_recall == pytest.approx(1 / 3, abs=1e-3)
     assert report.no_category_precision == pytest.approx(1.0)
+    assert report.gap_products.model_dump() == {"gap_product_count": 3, "left_unplaced": 1, "placed_in_new_category": 1, "placed_in_existing_category": 1}
     athletic = next(metrics for metrics in report.per_category if metrics.category_id == "aa-8-1")
-    assert (athletic.support, athletic.predicted_count, athletic.precision, athletic.recall) == (3, 1, 1.0, pytest.approx(1 / 3, abs=1e-4))
+    assert (athletic.support, athletic.predicted_count, athletic.precision, athletic.recall) == (4, 1, 1.0, 0.25)
 
 
-def test_calibration_of_perfectly_calibrated_predictions_is_zero() -> None:
+def test_calibration_of_nearly_calibrated_predictions_is_small() -> None:
     confidences = np.array([0.95, 0.95, 0.05, 0.05])
     correctness = np.array([1.0, 1.0, 0.0, 0.0])
     expected_calibration_error, brier_score, bins = compute_calibration(confidences, correctness)
@@ -85,14 +90,13 @@ def test_overconfident_predictions_have_high_calibration_error() -> None:
     assert expected_calibration_error == pytest.approx(0.75)
 
 
-def test_labels_follow_merges_and_approved_additions() -> None:
+def test_labels_follow_approved_merges_only() -> None:
     products = [
         LabeledProduct(product_id="p1", title="a", expected_category_id="aa-8-8"),
         LabeledProduct(product_id="p2", title="b", expected_category_id=None),
-        LabeledProduct(product_id="p3", title="c", expected_category_id=None),
-        LabeledProduct(product_id="p4", title="d", expected_category_id="aa-8-1"),
+        LabeledProduct(product_id="p3", title="c", expected_category_id="aa-8-1"),
     ]
-    evidence = ProposalEvidence(finding_type="missing_category", summary="s", product_count=2, supporting_product_ids=["p2", "p4"])
+    evidence = ProposalEvidence(finding_type="test", summary="s", product_count=1, supporting_product_ids=["p2"])
     change_set = ChangeSet(
         change_set_id="cs-1",
         base_version_number=1,
@@ -112,7 +116,14 @@ def test_labels_follow_merges_and_approved_additions() -> None:
                 review_status=ReviewStatus.APPROVED,
                 created_category_ids=["new-pets"],
             ),
+            ProposedChange(
+                proposal_id="rejected-merge",
+                operation=MergeCategoriesOperation(source_category_ids=["aa-8-1"], target_category_id="hg-1"),
+                rationale="",
+                evidence=evidence,
+                review_status=ReviewStatus.REJECTED,
+            ),
         ],
     )
     labels = resolve_expected_labels(products, [change_set])
-    assert labels == {"p1": "aa-8-1", "p2": "new-pets", "p3": None, "p4": "aa-8-1"}
+    assert labels == {"p1": "aa-8-1", "p2": None, "p3": "aa-8-1"}

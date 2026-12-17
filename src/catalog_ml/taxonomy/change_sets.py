@@ -22,7 +22,11 @@ logger = get_logger(__name__)
 
 
 class ChangeSetError(RuntimeError):
-    """Raised when a change set cannot be found, reviewed, or applied."""
+    """Raised when a change set cannot be reviewed or applied."""
+
+
+class ChangeSetNotFoundError(ChangeSetError):
+    """Raised when a change set or proposal does not exist."""
 
 
 def new_change_set_id() -> str:
@@ -46,7 +50,7 @@ class ChangeSetRepository:
         """Load a change set by ID."""
         change_set_path = self._path_for(change_set_id)
         if not change_set_path.exists():
-            raise ChangeSetError(f"Change set '{change_set_id}' does not exist.")
+            raise ChangeSetNotFoundError(f"Change set '{change_set_id}' does not exist.")
         return ChangeSet.model_validate(read_json(change_set_path))
 
     def list_change_sets(self, status: ChangeSetStatus | None = None) -> list[ChangeSet]:
@@ -114,7 +118,7 @@ class ChangeSetRepository:
     def _path_for(self, change_set_id: str) -> Path:
         """Return the file path for a change set, refusing IDs that could escape the folder."""
         if not change_set_id.startswith("cs-") or not change_set_id.replace("-", "").isalnum():
-            raise ChangeSetError(f"Invalid change set ID: {change_set_id!r}")
+            raise ChangeSetNotFoundError(f"Invalid change set ID: {change_set_id!r}")
         return self.change_set_directory / f"{change_set_id}.json"
 
 
@@ -123,7 +127,7 @@ def find_proposal(change_set: ChangeSet, proposal_id: str) -> ProposedChange:
     for proposal in change_set.proposals:
         if proposal.proposal_id == proposal_id:
             return proposal
-    raise ChangeSetError(f"Proposal '{proposal_id}' is not in change set '{change_set.change_set_id}'.")
+    raise ChangeSetNotFoundError(f"Proposal '{proposal_id}' is not in change set '{change_set.change_set_id}'.")
 
 
 def ensure_change_set_can_be_applied(change_set: ChangeSet, active_version_number: int) -> None:

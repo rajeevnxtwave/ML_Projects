@@ -110,3 +110,50 @@ def seed_taxonomy_copy(tmp_path: Path) -> Path:
     destination = tmp_path / "seed_taxonomy.json"
     shutil.copy(PROJECT_ROOT / "data" / "sample" / "taxonomy" / "seed_taxonomy.json", destination)
     return destination
+
+
+TINY_ENCODER_WORDS = (
+    "context it is morning afternoon evening night late on a monday tuesday wednesday thursday friday saturday sunday "
+    "and the member using tv mobile laptop tablet recent activity titles title rated in past days day last ago most newest first "
+    "of liked did not like thought was okay earlier history more genres were mostly task recommend this likely to watch enjoy next "
+    "new has watched anything yet action comedy drama horror romance sci fi animation documentary midnight river echo signal garden "
+    "storm harbor lantern orbit paper summit velvet item"
+)
+
+
+@pytest.fixture(scope="session")
+def tiny_text_encoder_directory(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    """A tiny randomly initialized BERT saved locally, so recommender tests run offline and fast."""
+    from transformers import BertConfig, BertModel, BertTokenizerFast
+
+    model_directory = tmp_path_factory.mktemp("tiny_text_encoder")
+    special_tokens = ["[PAD]", "[UNK]", "[CLS]", "[SEP]", "[MASK]"]
+    vocabulary_words = special_tokens + sorted(set(TINY_ENCODER_WORDS.split())) + [str(digit) for digit in range(10)] + list("-:,.()[]")
+    vocabulary_path = model_directory / "vocab.txt"
+    vocabulary_path.write_text("\n".join(vocabulary_words) + "\n", encoding="utf-8")
+    tokenizer = BertTokenizerFast(vocab_file=str(vocabulary_path), do_lower_case=True)
+    tokenizer.save_pretrained(model_directory)
+    torch_seed = 0
+    import torch
+
+    torch.manual_seed(torch_seed)
+    config = BertConfig(vocab_size=len(vocabulary_words), hidden_size=32, num_hidden_layers=1, num_attention_heads=2, intermediate_size=64, max_position_embeddings=512)
+    BertModel(config).save_pretrained(model_directory)
+    return model_directory
+
+
+@pytest.fixture
+def recommender_test_settings(test_settings: Settings, tiny_text_encoder_directory: Path, tmp_path: Path) -> Settings:
+    """Settings for Part 2 tests: sample data, tiny encoder, temporary outputs."""
+    recommender_settings = test_settings.recommender
+    recommender_settings.ratings_path = PROJECT_ROOT / "data" / "sample" / "movielens" / "ratings.csv"
+    recommender_settings.movies_path = PROJECT_ROOT / "data" / "sample" / "movielens" / "movies.csv"
+    recommender_settings.template_path = PROJECT_ROOT / "prompts" / "user_history_text" / "v1.yaml"
+    recommender_settings.text_encoder_model_name = str(tiny_text_encoder_directory)
+    recommender_settings.max_text_tokens = 128
+    recommender_settings.epochs = 2
+    recommender_settings.checkpoint_directory = tmp_path / "artifacts" / "checkpoints"
+    recommender_settings.feature_cache_directory = tmp_path / "artifacts" / "encoded_text_cache"
+    recommender_settings.mlflow_tracking_uri = f"sqlite:///{tmp_path / 'artifacts' / 'mlflow.db'}"
+    recommender_settings.baseline_candidate_count = 40
+    return test_settings

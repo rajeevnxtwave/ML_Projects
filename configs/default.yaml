@@ -71,7 +71,6 @@ recommender:
   text_encoder_pooling: mean
   max_text_tokens: 256
   fine_tune_text_encoder: false
-  user_projection_dimension: 256
   initialize_item_embeddings_from_text: true
   loss_name: full_softmax
   sampled_negative_count: 256
@@ -83,7 +82,7 @@ recommender:
   early_stopping_patience: 2
   checkpoint_directory: artifacts/recommender/checkpoints
   feature_cache_directory: artifacts/recommender/encoded_text_cache
-  mlflow_tracking_uri: file:./artifacts/mlruns
+  mlflow_tracking_uri: sqlite:///artifacts/mlflow.db
   mlflow_experiment_name: genrec
   evaluation_cutoffs: [10, 20]
   top_n: 10

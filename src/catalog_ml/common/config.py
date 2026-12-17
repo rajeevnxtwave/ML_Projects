@@ -103,7 +103,6 @@ class RecommenderSettings(BaseModel):
     text_encoder_pooling: Literal["mean", "last_token", "first_token"] = "mean"
     max_text_tokens: int = Field(default=256, gt=8)
     fine_tune_text_encoder: bool = False
-    user_projection_dimension: int = Field(default=256, gt=0)
     initialize_item_embeddings_from_text: bool = True
     loss_name: Literal["full_softmax", "sampled_softmax"] = "full_softmax"
     sampled_negative_count: int = Field(default=256, gt=0)
@@ -115,7 +114,7 @@ class RecommenderSettings(BaseModel):
     early_stopping_patience: int = Field(default=2, ge=0)
     checkpoint_directory: Path = Path("artifacts/recommender/checkpoints")
     feature_cache_directory: Path = Path("artifacts/recommender/encoded_text_cache")
-    mlflow_tracking_uri: str = "file:./artifacts/mlruns"
+    mlflow_tracking_uri: str = "sqlite:///artifacts/mlflow.db"
     mlflow_experiment_name: str = "genrec"
     evaluation_cutoffs: list[int] = Field(default_factory=lambda: [10, 20])
     top_n: int = Field(default=10, gt=0)

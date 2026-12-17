@@ -13,7 +13,7 @@ from catalog_ml.improvement.product_analysis import TextEncodingFunction, run_pr
 from catalog_ml.improvement.proposer import ChangeProposer
 from catalog_ml.improvement.structural_analysis import run_structural_analysis
 from catalog_ml.taxonomy.change_sets import ChangeSetRepository, new_change_set_id
-from catalog_ml.taxonomy.models import ChangeSet, TaxonomyVersion
+from catalog_ml.taxonomy.models import AddCategoryOperation, ChangeSet, ProposedChange, TaxonomyVersion
 
 logger = get_logger(__name__)
 
@@ -23,6 +23,30 @@ class ImprovementRunResult(BaseModel):
 
     change_set: ChangeSet
     findings: list[TaxonomyFinding]
+
+
+def proposal_identity(proposal: ProposedChange) -> str:
+    """Two proposals with the same identity would make the same change."""
+    operation = proposal.operation
+    if isinstance(operation, AddCategoryOperation):
+        return f"add|{operation.parent_id}|{operation.new_category.name.strip().lower()}"
+    return operation.model_dump_json()
+
+
+def deduplicate_proposals(proposals: list[ProposedChange]) -> list[ProposedChange]:
+    """Combine proposals that make the same change, pooling their evidence."""
+    combined_by_identity: dict[str, ProposedChange] = {}
+    for proposal in proposals:
+        identity = proposal_identity(proposal)
+        if identity not in combined_by_identity:
+            combined_by_identity[identity] = proposal
+            continue
+        kept_evidence = combined_by_identity[identity].evidence
+        kept_evidence.supporting_product_ids = sorted(set(kept_evidence.supporting_product_ids) | set(proposal.evidence.supporting_product_ids))
+        kept_evidence.example_product_titles = list(dict.fromkeys(kept_evidence.example_product_titles + proposal.evidence.example_product_titles))
+        kept_evidence.product_count = len(kept_evidence.supporting_product_ids)
+        kept_evidence.summary = f"{kept_evidence.summary} {proposal.evidence.summary}"
+    return list(combined_by_identity.values())
 
 
 def run_improvement_cycle(
@@ -39,7 +63,7 @@ def run_improvement_cycle(
     product_findings = run_product_analysis(classified_products, encode_texts, taxonomy_version, settings)
     findings = synthesize_findings(structural_findings, product_findings, settings.maximum_examples_per_finding)
     logger.info("Found %d taxonomy issues (%d structural, %d product-driven)", len(findings), len(structural_findings), len(product_findings))
-    proposals = proposer.propose_all(findings, taxonomy_version)
+    proposals = deduplicate_proposals(proposer.propose_all(findings, taxonomy_version))
     filtered_out = []
     if judge is not None and settings.judge_enabled:
         proposals, filtered_out = judge.filter_proposals(proposals, taxonomy_version)

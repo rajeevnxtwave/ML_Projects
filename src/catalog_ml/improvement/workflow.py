@@ -19,7 +19,7 @@ from catalog_ml.common.logging_setup import get_logger
 from catalog_ml.common.prompts import PromptLibrary
 from catalog_ml.evaluation.classification_metrics import ClassificationReport, LabeledPrediction, build_classification_report
 from catalog_ml.evaluation.label_resolution import resolve_expected_labels
-from catalog_ml.evaluation.reports import render_classification_report_markdown, write_report_files
+from catalog_ml.evaluation.reports import render_classification_report_markdown, render_reclassification_markdown, write_report_files
 from catalog_ml.improvement.judge import ProposalJudge
 from catalog_ml.improvement.pipeline import ImprovementRunResult, run_improvement_cycle
 from catalog_ml.improvement.product_analysis import TextEncodingFunction
@@ -154,7 +154,8 @@ class TaxonomyWorkflow:
             )
             for classified in classified_products
         ]
-        report = build_classification_report(predictions, taxonomy_version)
+        seed_category_ids = {category.category_id for category in self.taxonomy_store.load_version(1).categories}
+        report = build_classification_report(predictions, taxonomy_version, seed_category_ids)
         write_report_files(report, render_classification_report_markdown(report, self.llm_client.provider.model_name), self.reports_directory, f"v{resolved_number:04d}")
         return report
 
@@ -180,6 +181,12 @@ class TaxonomyWorkflow:
         )
         write_jsonl(self.classifications_path(new_version.version_number), new_results)
         comparison = compare_classifications(previous_results, new_results, reclassified_ids, version_before, new_version)
+        write_report_files(
+            comparison,
+            render_reclassification_markdown(comparison),
+            self.reports_directory,
+            f"reclassification_v{version_before.version_number:04d}_to_v{new_version.version_number:04d}",
+        )
         return ApplyChangeSetResult(
             new_version_number=new_version.version_number,
             operation_summaries=summarize_outcomes(outcomes),

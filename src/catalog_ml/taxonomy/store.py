@@ -27,7 +27,11 @@ VERSION_FILE_PATTERN = "v{version_number:04d}.json"
 
 
 class TaxonomyStoreError(RuntimeError):
-    """Raised for invalid store operations (for example, an unknown version)."""
+    """Raised for invalid store operations (for example, rolling back to the active version)."""
+
+
+class TaxonomyVersionNotFoundError(TaxonomyStoreError):
+    """Raised when a requested version does not exist."""
 
 
 class TaxonomyStore:
@@ -71,7 +75,7 @@ class TaxonomyStore:
         """Load one version by number."""
         version_path = self.versions_directory / VERSION_FILE_PATTERN.format(version_number=version_number)
         if not version_path.exists():
-            raise TaxonomyStoreError(f"Taxonomy version {version_number} does not exist.")
+            raise TaxonomyVersionNotFoundError(f"Taxonomy version {version_number} does not exist.")
         return TaxonomyVersion.model_validate(read_json(version_path))
 
     def active_version_number(self) -> int:

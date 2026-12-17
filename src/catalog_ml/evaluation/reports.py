@@ -3,11 +3,15 @@
 from __future__ import annotations
 
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from pydantic import BaseModel
 
 from catalog_ml.common.data_loading import write_json
 from catalog_ml.evaluation.classification_metrics import ClassificationReport
+
+if TYPE_CHECKING:
+    from catalog_ml.improvement.reclassification import ReclassificationComparison
 
 
 def format_percentage(value: float | None) -> str:
@@ -20,19 +24,28 @@ def render_classification_report_markdown(report: ClassificationReport, model_na
     lines = [
         f"# Classification report: taxonomy version {report.taxonomy_version_number}",
         "",
-        f"Model: `{model_name}`. Products: {report.product_count}.",
+        f"Model: `{model_name}`. Products: {report.product_count}, of which {report.labelled_product_count} have a category in the seed taxonomy "
+        f"and {report.gap_products.gap_product_count} have none (gap products).",
         "",
         "| Metric | Value |",
         "| --- | --- |",
-        f"| Accuracy (exact, or a new child of the label) | {format_percentage(report.accuracy)} |",
+        f"| Accuracy on labelled products (exact, or a new child of the label) | {format_percentage(report.accuracy)} |",
         f"| Parent-level accuracy | {format_percentage(report.parent_level_accuracy)} |",
         f"| Top-level accuracy | {format_percentage(report.top_level_accuracy)} |",
         f"| 'No category' precision | {format_percentage(report.no_category_precision)} |",
         f"| 'No category' recall | {format_percentage(report.no_category_recall)} |",
         f"| Fallback rate (model errors) | {format_percentage(report.fallback_rate)} |",
-        f"| Mean confidence | {report.mean_confidence:.3f} |",
+        f"| Mean confidence (labelled products) | {report.mean_confidence:.3f} |",
         f"| Expected calibration error (10 bins) | {report.expected_calibration_error:.3f} |",
         f"| Brier score | {report.brier_score:.3f} |",
+        "",
+        "## Gap products (no fitting category in the seed taxonomy)",
+        "",
+        "| Outcome | Products |",
+        "| --- | ---: |",
+        f"| Left unplaced | {report.gap_products.left_unplaced} |",
+        f"| Placed in a category added by an approved change | {report.gap_products.placed_in_new_category} |",
+        f"| Forced into an existing category | {report.gap_products.placed_in_existing_category} |",
         "",
         "## Per category",
         "",
@@ -52,6 +65,30 @@ def render_classification_report_markdown(report: ClassificationReport, model_na
             f"| {calibration_bin.lower_bound:.1f}-{calibration_bin.upper_bound:.1f} | {calibration_bin.count} | "
             f"{calibration_bin.mean_confidence:.3f} | {format_percentage(calibration_bin.accuracy)} |"
         )
+    return "\n".join(lines) + "\n"
+
+
+def render_reclassification_markdown(comparison: ReclassificationComparison) -> str:
+    """Render a before/after re-classification comparison as Markdown."""
+    lines = [
+        f"# Re-classification: version {comparison.version_before} -> version {comparison.version_after}",
+        "",
+        f"- Products re-classified (affected by the change): {comparison.reclassified_product_count}",
+        f"- Products whose category changed: {comparison.changed_category_count}",
+        f"- Newly placed (no category before, a category after): {comparison.newly_placed_count}",
+        f"- Newly unplaced (a category before, none after): {comparison.newly_unplaced_count}",
+        "",
+        "## Products per category",
+        "",
+        "| Category | Before | After |",
+        "| --- | ---: | ---: |",
+    ]
+    all_categories = sorted(set(comparison.category_counts_before) | set(comparison.category_counts_after))
+    for category in all_categories:
+        lines.append(f"| {category} | {comparison.category_counts_before.get(category, 0)} | {comparison.category_counts_after.get(category, 0)} |")
+    lines += ["", "## Products that moved", "", "| Product | Before | After |", "| --- | --- | --- |"]
+    for move in comparison.moves:
+        lines.append(f"| {move.title} | {move.category_before or 'No category'} | {move.category_after or 'No category'} |")
     return "\n".join(lines) + "\n"
 
 

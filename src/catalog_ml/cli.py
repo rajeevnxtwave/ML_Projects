@@ -1,8 +1,8 @@
 """Command-line entry point: ``catalog-ml <command>``.
 
 Part 1 (taxonomy):  taxonomy-init, classify, evaluate, improve, show-change-set,
-                    review, apply, rollback, changelog
-Part 2 (recommender): see ``catalog_ml.recommender.cli_commands``.
+                    review, apply, discard, rollback, changelog
+Part 2 (recommender): recommender-train, recommender-evaluate, recommend
 """
 
 from __future__ import annotations
@@ -15,6 +15,7 @@ from collections.abc import Callable
 from catalog_ml.common.config import Settings, get_settings
 from catalog_ml.common.logging_setup import configure_logging, get_logger
 from catalog_ml.common.reproducibility import set_global_random_seed
+from catalog_ml.recommender.cli_commands import add_recommender_commands
 
 logger = get_logger(__name__)
 
@@ -86,6 +87,12 @@ def handle_review(arguments: argparse.Namespace, settings: Settings) -> None:
     print_json({proposal.proposal_id: proposal.review_status.value for proposal in change_set.proposals})
 
 
+def handle_discard(arguments: argparse.Namespace, settings: Settings) -> None:
+    """Close a pending change set without applying it."""
+    change_set = build_taxonomy_workflow(settings).change_set_repository.discard(arguments.change_set, arguments.reviewer)
+    print_json({"change_set_id": change_set.change_set_id, "status": change_set.status.value})
+
+
 def handle_apply(arguments: argparse.Namespace, settings: Settings) -> None:
     """Apply a fully reviewed change set, re-classify affected products, and report before/after."""
     apply_result = build_taxonomy_workflow(settings).apply_change_set(arguments.change_set, arguments.reviewer)
@@ -127,6 +134,10 @@ def add_taxonomy_commands(subparsers: argparse._SubParsersAction) -> None:
     apply_parser.add_argument("--change-set", required=True)
     apply_parser.add_argument("--reviewer", required=True)
     apply_parser.set_defaults(handler=handle_apply)
+    discard_parser = subparsers.add_parser("discard", help="Close a pending change set without applying it.")
+    discard_parser.add_argument("--change-set", required=True)
+    discard_parser.add_argument("--reviewer", required=True)
+    discard_parser.set_defaults(handler=handle_discard)
     rollback_parser = subparsers.add_parser("rollback", help="Make an earlier version active.")
     rollback_parser.add_argument("--to-version", type=int, required=True)
     rollback_parser.add_argument("--reviewer", required=True)
@@ -140,6 +151,7 @@ def build_argument_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="catalog-ml", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     subparsers = parser.add_subparsers(dest="command", required=True)
     add_taxonomy_commands(subparsers)
+    add_recommender_commands(subparsers)
     return parser
 
 

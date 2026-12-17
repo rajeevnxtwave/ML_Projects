@@ -35,7 +35,12 @@ class TaxonomyFinding(BaseModel):
     sources: list[str] = Field(default_factory=list, description="Which analyzers reported this finding: 'structural' and/or 'product'.")
 
     def merge_key(self) -> tuple[str, tuple[str, ...]]:
-        """Findings with the same type and categories describe the same problem."""
+        """Findings with the same type and categories describe the same problem.
+
+        Missing-category findings have no category, so each product cluster is its own problem.
+        """
+        if not self.category_ids:
+            return self.finding_type.value, tuple(sorted(self.supporting_product_ids))
         return self.finding_type.value, tuple(sorted(self.category_ids))
 
 

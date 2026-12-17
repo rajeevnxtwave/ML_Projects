@@ -1,8 +1,15 @@
 """Metrics for product classification against a labelled sample.
 
-A label of ``None`` means "no category fits". Predicting ``None`` for such a
-product is a correct answer. When a category was split after the labels were
-written, predicting one of its new children counts as correct.
+Products are of two kinds:
+
+* labelled products, whose correct category exists in the seed taxonomy. Accuracy,
+  hierarchical accuracy and calibration are measured on these. When a category
+  was split after the labels were written, predicting one of its new children
+  counts as correct; merges are handled by ``label_resolution``.
+* gap products, for which the seed taxonomy has no fitting category (label ``None``).
+  For these we report whether the classifier left them unplaced (correct for the
+  seed taxonomy), placed them in a category created later by an approved change,
+  or forced them into an existing category (wrong).
 """
 
 from __future__ import annotations
@@ -49,11 +56,21 @@ class CalibrationBin(BaseModel):
     accuracy: float | None
 
 
+class GapProductSummary(BaseModel):
+    """What happened to products that had no fitting category in the seed taxonomy."""
+
+    gap_product_count: int
+    left_unplaced: int
+    placed_in_new_category: int
+    placed_in_existing_category: int
+
+
 class ClassificationReport(BaseModel):
     """All classification metrics for one taxonomy version."""
 
     taxonomy_version_number: int
     product_count: int
+    labelled_product_count: int
     accuracy: float
     parent_level_accuracy: float
     top_level_accuracy: float
@@ -65,6 +82,7 @@ class ClassificationReport(BaseModel):
     mean_confidence: float
     per_category: list[PerCategoryMetrics]
     calibration_bins: list[CalibrationBin]
+    gap_products: GapProductSummary
 
 
 def safe_divide(numerator: float, denominator: float) -> float:
@@ -178,11 +196,25 @@ def compute_calibration(confidences: np.ndarray, correctness: np.ndarray, bin_co
     return expected_calibration_error, brier_score, calibration_bins
 
 
-def build_classification_report(predictions: list[LabeledPrediction], taxonomy_version: TaxonomyVersion) -> ClassificationReport:
+def summarize_gap_products(predictions: list[LabeledPrediction], seed_category_ids: set[str]) -> GapProductSummary:
+    """Count where products without a seed-taxonomy category ended up."""
+    gap_predictions = [prediction for prediction in predictions if prediction.expected_category_id is None]
+    left_unplaced = sum(prediction.predicted_category_id is None for prediction in gap_predictions)
+    placed_in_new = sum(prediction.predicted_category_id is not None and prediction.predicted_category_id not in seed_category_ids for prediction in gap_predictions)
+    return GapProductSummary(
+        gap_product_count=len(gap_predictions),
+        left_unplaced=left_unplaced,
+        placed_in_new_category=placed_in_new,
+        placed_in_existing_category=len(gap_predictions) - left_unplaced - placed_in_new,
+    )
+
+
+def build_classification_report(predictions: list[LabeledPrediction], taxonomy_version: TaxonomyVersion, seed_category_ids: set[str]) -> ClassificationReport:
     """Compute every classification metric for one taxonomy version."""
-    correctness = np.array([is_prediction_correct(p.expected_category_id, p.predicted_category_id, taxonomy_version) for p in predictions], dtype=float)
-    confidences = np.array([prediction.confidence for prediction in predictions], dtype=float)
-    parent_level_accuracy, top_level_accuracy = compute_hierarchical_accuracies(predictions, taxonomy_version)
+    labelled_predictions = [prediction for prediction in predictions if prediction.expected_category_id is not None]
+    correctness = np.array([is_prediction_correct(p.expected_category_id, p.predicted_category_id, taxonomy_version) for p in labelled_predictions], dtype=float)
+    confidences = np.array([prediction.confidence for prediction in labelled_predictions], dtype=float)
+    parent_level_accuracy, top_level_accuracy = compute_hierarchical_accuracies(labelled_predictions, taxonomy_version)
     expected_calibration_error, brier_score, calibration_bins = compute_calibration(confidences, correctness)
     no_category_expected = [p for p in predictions if p.expected_category_id is None]
     no_category_predicted = [p for p in predictions if p.predicted_category_id is None]
@@ -190,6 +222,7 @@ def build_classification_report(predictions: list[LabeledPrediction], taxonomy_v
     return ClassificationReport(
         taxonomy_version_number=taxonomy_version.version_number,
         product_count=len(predictions),
+        labelled_product_count=len(labelled_predictions),
         accuracy=round(float(correctness.mean()) if len(correctness) else 0.0, 4),
         parent_level_accuracy=round(parent_level_accuracy, 4),
         top_level_accuracy=round(top_level_accuracy, 4),
@@ -201,4 +234,5 @@ def build_classification_report(predictions: list[LabeledPrediction], taxonomy_v
         mean_confidence=round(float(confidences.mean()) if len(confidences) else 0.0, 4),
         per_category=compute_per_category_metrics(predictions, taxonomy_version),
         calibration_bins=calibration_bins,
+        gap_products=summarize_gap_products(predictions, seed_category_ids),
     )

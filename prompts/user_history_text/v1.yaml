@@ -1,0 +1,29 @@
+description: >
+  Turns a member's viewing history and request context into plain English, in the spirit of
+  GenRec's verbalizer: context first, then recent history in full detail, then a summary of older
+  history, then the task. Rendering is deterministic for the same input.
+# Hour ranges are [start, end) in the timezone of the timestamps (UTC for MovieLens).
+time_of_day_hours:
+  late night: [0, 5]
+  morning: [5, 12]
+  afternoon: [12, 17]
+  evening: [17, 22]
+  night: [22, 24]
+liked_label: liked it
+disliked_label: did not like it
+neutral_label: thought it was okay
+template: |
+  Context: it is {{ time_of_day }} on a {{ day_of_week }}{% if device %}, and the member is using a {{ device }}{% endif %}.
+  {% if history_length == 0 -%}
+  The member is new and has not watched anything yet.
+  {%- else -%}
+  Recent activity: {{ events_in_last_week }} title{{ "" if events_in_last_week == 1 else "s" }} rated in the past 7 days; last activity {{ days_since_last_event }} day{{ "" if days_since_last_event == 1 else "s" }} ago.
+  Most recent titles, newest first:
+  {% for item in recent_items -%}
+  - {{ item.title }}{% if item.release_year %} ({{ item.release_year }}){% endif %}{% if item.genres %} [{{ item.genres }}]{% endif %}{% if item.rating is not none %}: rated {{ item.rating }} of 5, {{ item.opinion }}{% endif %}
+  {% endfor -%}
+  {% if older_item_count > 0 -%}
+  Earlier history: {{ older_item_count }} more title{{ "" if older_item_count == 1 else "s" }}{% if older_liked_genres %}; liked genres were mostly {{ older_liked_genres }}{% endif %}.
+  {%- endif %}
+  {%- endif %}
+  Task: recommend the title this member is most likely to watch and enjoy next.
