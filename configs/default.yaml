@@ -1,0 +1,97 @@
+# Default configuration. Any value can be overridden with an environment
+# variable: CATALOG_ML_<SECTION>__<KEY>, for example CATALOG_ML_LLM__MODEL_NAME.
+# Secrets (API keys) belong in environment variables or .env, never here.
+random_seed: 42
+log_level: INFO
+artifacts_directory: artifacts
+
+llm:
+  # One of: transformers_local, openai_compatible, anthropic, fake
+  provider: transformers_local
+  model_name: Qwen/Qwen2.5-1.5B-Instruct
+  base_url: null              # e.g. http://localhost:11434/v1 for Ollama
+  timeout_seconds: 120
+  max_retries: 3
+  requests_per_minute: 600
+  max_output_tokens: 160
+  temperature: 0.0
+  cache_path: artifacts/llm_cache.sqlite
+  usage_ledger_path: artifacts/llm_usage.jsonl
+  cost_per_million_input_tokens: 0.0
+  cost_per_million_output_tokens: 0.0
+  local_device: cpu
+  local_torch_threads: null
+
+classifier:
+  prompt_name: product_classification
+  prompt_version: v1
+  candidate_category_count: 8
+  retrieval_encoder_model_name: sentence-transformers/all-MiniLM-L6-v2
+  labeled_products_path: data/sample/products/labeled_products.jsonl
+  low_confidence_threshold: 0.5
+  max_title_characters: 300
+  max_description_characters: 1500
+  max_attribute_count: 20
+  max_attribute_value_characters: 120
+
+taxonomy:
+  store_directory: artifacts/taxonomy_store
+  seed_taxonomy_path: data/sample/taxonomy/seed_taxonomy.json
+
+improvement:
+  proposal_prompt_name: taxonomy_proposal
+  proposal_prompt_version: v1
+  judge_prompt_name: proposal_judge
+  judge_prompt_version: v1
+  judge_enabled: true
+  judge_minimum_score: 0.6
+  low_confidence_threshold: 0.5
+  minimum_cluster_size: 3
+  cluster_distance_threshold: 0.6
+  overlap_similarity_threshold: 0.35
+  confusion_minimum_count: 2
+  broad_category_minimum_products: 8
+  broad_category_minimum_clusters: 3
+  minimum_description_words: 6
+  maximum_examples_per_finding: 5
+  change_set_directory: artifacts/change_sets
+
+recommender:
+  ratings_path: data/sample/movielens/ratings.csv
+  movies_path: data/sample/movielens/movies.csv
+  positive_rating_threshold: 4.0
+  validation_fraction: 0.1
+  test_fraction: 0.1
+  minimum_history_length: 1
+  max_examples_per_user: 20
+  template_path: prompts/user_history_text/v1.yaml
+  recent_items_in_full: 10
+  older_history_top_genres: 5
+  text_encoder_model_name: sentence-transformers/all-MiniLM-L6-v2
+  text_encoder_pooling: mean
+  max_text_tokens: 256
+  fine_tune_text_encoder: false
+  user_projection_dimension: 256
+  initialize_item_embeddings_from_text: true
+  loss_name: full_softmax
+  sampled_negative_count: 256
+  rating_weighted_loss: true
+  learning_rate: 0.001
+  weight_decay: 0.0
+  epochs: 5
+  batch_size: 64
+  early_stopping_patience: 2
+  checkpoint_directory: artifacts/recommender/checkpoints
+  feature_cache_directory: artifacts/recommender/encoded_text_cache
+  mlflow_tracking_uri: file:./artifacts/mlruns
+  mlflow_experiment_name: genrec
+  evaluation_cutoffs: [10, 20]
+  top_n: 10
+  inference_cache_size: 1024
+  cold_start_user_max_history: 3
+  baseline_candidate_count: 200
+
+api:
+  max_request_bytes: 64000
+  max_batch_size: 32
+  recommender_checkpoint_path: null

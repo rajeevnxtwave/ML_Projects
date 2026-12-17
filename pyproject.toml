@@ -1,0 +1,23 @@
+[build-system]
+requires = ["setuptools==80.9.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "catalog-ml"
+version = "0.1.0"
+description = "LLM product classification with taxonomy improvement, and GenRec-style text-based recommendation."
+requires-python = ">=3.11"
+readme = "README.md"
+
+[project.scripts]
+catalog-ml = "catalog_ml.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+markers = [
+    "smoke: end-to-end pipeline run on the bundled sample data",
+]

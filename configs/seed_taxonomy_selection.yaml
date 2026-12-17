@@ -1,0 +1,48 @@
+# Which categories of the Shopify open product taxonomy (MIT licence,
+# https://github.com/Shopify/product-taxonomy) make up our small seed taxonomy.
+#
+# IDs and names come from Shopify's file. Descriptions and examples are written
+# by us, because Shopify's categories.txt has no descriptions.
+#
+# The seed deliberately contains known weaknesses so the improvement loop has
+# something real to find:
+#   * overlap:      "Athletic Shoes" and "Sneakers" describe nearly the same products
+#   * too broad:    "Kitchen Appliances" holds coffee makers, air fryers, blenders and toasters
+#   * unclear text: "Tableware" has a vague one-line description
+#   * missing:      pet supplies, smart watches and pickleball gear have no category
+source_url: https://raw.githubusercontent.com/Shopify/product-taxonomy/main/dist/en/categories.txt
+categories:
+  - {id: aa, description: "Clothing, shoes, jewelry and fashion accessories."}
+  - {id: aa-1, description: "Garments worn on the body."}
+  - {id: aa-1-13, description: "Upper-body garments such as t-shirts, shirts, blouses, sweaters and hoodies.", examples: [t-shirt, button-down shirt, hoodie]}
+  - {id: aa-1-12, description: "Lower-body garments covering each leg separately, such as jeans, chinos and trousers.", examples: [jeans, chinos, cargo pants]}
+  - {id: aa-1-4, description: "One-piece garments for women and girls with a skirt, such as sundresses and evening dresses.", examples: [maxi dress, wrap dress]}
+  - {id: aa-1-10, description: "Coats, jackets and other garments worn over clothing for warmth or weather protection.", examples: [rain jacket, puffer coat, parka]}
+  - {id: aa-8, description: "Footwear of all kinds."}
+  - {id: aa-8-1, description: "Shoes designed for sport and exercise, including casual sport-style shoes.", examples: [running shoes, training shoes]}
+  - {id: aa-8-8, description: "Casual athletic-style shoes with rubber soles, including sport shoes worn every day.", examples: [canvas sneakers, low-top sneakers]}
+  - {id: aa-8-3, description: "Footwear that covers the foot and ankle, sometimes the lower leg.", examples: [hiking boots, chelsea boots, rain boots]}
+  - {id: aa-8-6, description: "Open shoes held to the foot by straps.", examples: [flip-flops, slide sandals]}
+  - {id: aa-6, description: "Decorative items worn for personal adornment, and timepieces."}
+  - {id: aa-6-9, description: "Bands worn on a finger, usually made of metal.", examples: [engagement ring, silver band]}
+  - {id: aa-6-8, description: "Chains or strings worn around the neck, often with a pendant.", examples: [gold chain, pendant necklace]}
+  - {id: aa-6-11, description: "Analog and digital wristwatches that tell time.", examples: [automatic watch, quartz watch]}
+  - {id: el, description: "Electronic devices and accessories."}
+  - {id: el-2, description: "Equipment for listening to and producing sound."}
+  - {id: el-2-2-7, parent: el-2, description: "Devices worn on or in the ears for private listening, with or without a microphone.", examples: [wireless earbuds, over-ear headphones]}
+  - {id: el-2-2-10, parent: el-2, description: "Devices that play sound aloud into a room.", examples: [bluetooth speaker, bookshelf speakers, soundbar]}
+  - {id: el-6, description: "Personal and business computers."}
+  - {id: el-6-6, description: "Portable computers with a built-in screen and keyboard.", examples: [ultrabook, gaming laptop]}
+  - {id: el-6-8, description: "Touchscreen computers in a flat, keyboard-less form factor.", examples: [android tablet, ipad-style tablet]}
+  - {id: el-6-3, description: "Computers designed to sit on or under a desk.", examples: [tower pc, mini pc]}
+  - {id: hg, description: "Products for the home, kitchen and garden."}
+  - {id: hg-11, description: "Products for cooking, serving and eating food."}
+  - {id: hg-11-2, description: "Pots, pans, baking sheets and other vessels used to cook or bake food.", examples: [frying pan, dutch oven, baking sheet]}
+  - {id: hg-11-7, description: "Electric appliances used in the kitchen.", examples: [kitchen appliance]}
+  - {id: hg-11-10, description: "Items for the table."}
+  - {id: sg, description: "Equipment and gear for sports and outdoor activities."}
+  - {id: sg-1, description: "Equipment for organized and individual sports."}
+  - {id: sg-1-20, description: "Rackets, balls and gear for playing tennis.", examples: [tennis racket, tennis balls]}
+  - {id: sg-4, description: "Gear for activities in nature."}
+  - {id: sg-4-2, description: "Tents, sleeping bags, backpacks and other gear for camping and hiking.", examples: [dome tent, sleeping bag, trekking poles]}
+  - {id: sg-4-4, description: "Bicycles, helmets and cycling accessories.", examples: [road bike, bike helmet, bike lights]}

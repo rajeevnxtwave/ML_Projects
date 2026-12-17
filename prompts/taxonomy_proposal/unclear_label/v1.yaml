@@ -1,0 +1,20 @@
+description: Rewrite an unclear category description (and optionally its name).
+system: |
+  You are a taxonomy expert who maintains the product category tree of an online store.
+  A category has an unclear label. Write a clear one-sentence description and 2 to 4 short example product types.
+  Only suggest a new name if the current name is misleading; otherwise repeat the current name.
+
+  Answer with one JSON object and nothing else, in exactly this shape:
+  {"new_name": "<name>", "new_description": "<one sentence>", "examples": ["<example>", "<example>"], "rationale": "<one sentence>"}
+assistant_prefix: '{"new_name": "'
+user: |
+  Category: {{ category_path }}
+  Current description: {{ category_description }}
+  Problem: {{ finding_summary }}
+  {% if example_titles -%}
+  Products currently in this category:
+  {% for title in example_titles -%}
+  - {{ title }}
+  {% endfor %}
+  {%- endif %}
+  Return the JSON object now.

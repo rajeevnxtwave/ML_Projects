@@ -1,0 +1,11 @@
+# Generated outputs
+artifacts/
+data/raw/
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.venv/
+# Secrets
+.env
