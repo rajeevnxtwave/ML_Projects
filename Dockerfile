@@ -1,5 +1,7 @@
 # CPU image for the Catalog ML API.
-FROM python:3.13-slim
+# BASE_IMAGE can be overridden, e.g. with a base image that trusts a corporate HTTPS proxy.
+ARG BASE_IMAGE=python:3.13-slim
+FROM ${BASE_IMAGE}
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \

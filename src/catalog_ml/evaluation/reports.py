@@ -19,6 +19,18 @@ def format_percentage(value: float | None) -> str:
     return "n/a" if value is None else f"{value * 100:.1f}%"
 
 
+def render_stated_confidence_rows(report: ClassificationReport) -> list[str]:
+    """Rows comparing the confidence the model wrote with the confidence that was used."""
+    comparison = report.stated_confidence_comparison
+    if comparison is None:
+        return []
+    return [
+        f"| Model's written confidence: mean | {comparison.mean_confidence:.3f} |",
+        f"| Model's written confidence: expected calibration error | {comparison.expected_calibration_error:.3f} |",
+        f"| Model's written confidence: Brier score | {comparison.brier_score:.3f} |",
+    ]
+
+
 def render_classification_report_markdown(report: ClassificationReport, model_name: str) -> str:
     """Render a classification report as Markdown."""
     lines = [
@@ -38,6 +50,7 @@ def render_classification_report_markdown(report: ClassificationReport, model_na
         f"| Mean confidence (labelled products) | {report.mean_confidence:.3f} |",
         f"| Expected calibration error (10 bins) | {report.expected_calibration_error:.3f} |",
         f"| Brier score | {report.brier_score:.3f} |",
+        *render_stated_confidence_rows(report),
         "",
         "## Gap products (no fitting category in the seed taxonomy)",
         "",

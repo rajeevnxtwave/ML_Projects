@@ -41,10 +41,10 @@ def handle_taxonomy_init(arguments: argparse.Namespace, settings: Settings) -> N
 
 
 def handle_classify(arguments: argparse.Namespace, settings: Settings) -> None:
-    """Classify the labelled sample with the active taxonomy version."""
+    """Classify the labelled sample with a taxonomy version (the active one by default)."""
     workflow = build_taxonomy_workflow(settings)
     workflow.initialize_taxonomy()
-    classified_products = workflow.classify_labeled_products()
+    classified_products = workflow.classify_labeled_products(arguments.version)
     print_json({"classified_product_count": len(classified_products), "llm_usage": workflow.llm_client.usage_tracker.totals.model_dump()})
 
 
@@ -114,7 +114,9 @@ def handle_changelog(arguments: argparse.Namespace, settings: Settings) -> None:
 def add_taxonomy_commands(subparsers: argparse._SubParsersAction) -> None:
     """Register the Part 1 commands."""
     subparsers.add_parser("taxonomy-init", help="Create taxonomy version 1 from the seed file.").set_defaults(handler=handle_taxonomy_init)
-    subparsers.add_parser("classify", help="Classify the labelled sample with the active version.").set_defaults(handler=handle_classify)
+    classify_parser = subparsers.add_parser("classify", help="Classify the labelled sample with a version (default: the active one).")
+    classify_parser.add_argument("--version", type=int, default=None)
+    classify_parser.set_defaults(handler=handle_classify)
     evaluate_parser = subparsers.add_parser("evaluate", help="Evaluate saved classifications of a version.")
     evaluate_parser.add_argument("--version", type=int, default=None)
     evaluate_parser.set_defaults(handler=handle_evaluate)

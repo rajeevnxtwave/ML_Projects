@@ -31,6 +31,7 @@ class LabeledPrediction(BaseModel):
     expected_category_id: str | None
     predicted_category_id: str | None
     confidence: float = Field(ge=0, le=1)
+    model_stated_confidence: float | None = Field(default=None, ge=0, le=1)
     is_fallback: bool = False
 
 
@@ -65,6 +66,14 @@ class GapProductSummary(BaseModel):
     placed_in_existing_category: int
 
 
+class StatedConfidenceCalibration(BaseModel):
+    """Calibration of the confidence the model wrote in its answer, for comparison with the confidence used."""
+
+    expected_calibration_error: float
+    brier_score: float
+    mean_confidence: float
+
+
 class ClassificationReport(BaseModel):
     """All classification metrics for one taxonomy version."""
 
@@ -80,6 +89,7 @@ class ClassificationReport(BaseModel):
     expected_calibration_error: float
     brier_score: float
     mean_confidence: float
+    stated_confidence_comparison: StatedConfidenceCalibration | None = None
     per_category: list[PerCategoryMetrics]
     calibration_bins: list[CalibrationBin]
     gap_products: GapProductSummary
@@ -209,6 +219,20 @@ def summarize_gap_products(predictions: list[LabeledPrediction], seed_category_i
     )
 
 
+def compute_stated_confidence_calibration(labelled_predictions: list[LabeledPrediction], correctness: np.ndarray) -> StatedConfidenceCalibration | None:
+    """Calibrate the model's written confidence, when every labelled prediction has one."""
+    stated_values = [prediction.model_stated_confidence for prediction in labelled_predictions]
+    if not stated_values or any(value is None for value in stated_values):
+        return None
+    stated_confidences = np.array(stated_values, dtype=float)
+    expected_calibration_error, brier_score, _ = compute_calibration(stated_confidences, correctness)
+    return StatedConfidenceCalibration(
+        expected_calibration_error=round(expected_calibration_error, 4),
+        brier_score=round(brier_score, 4),
+        mean_confidence=round(float(stated_confidences.mean()), 4),
+    )
+
+
 def build_classification_report(predictions: list[LabeledPrediction], taxonomy_version: TaxonomyVersion, seed_category_ids: set[str]) -> ClassificationReport:
     """Compute every classification metric for one taxonomy version."""
     labelled_predictions = [prediction for prediction in predictions if prediction.expected_category_id is not None]
@@ -216,6 +240,7 @@ def build_classification_report(predictions: list[LabeledPrediction], taxonomy_v
     confidences = np.array([prediction.confidence for prediction in labelled_predictions], dtype=float)
     parent_level_accuracy, top_level_accuracy = compute_hierarchical_accuracies(labelled_predictions, taxonomy_version)
     expected_calibration_error, brier_score, calibration_bins = compute_calibration(confidences, correctness)
+    stated_confidence_comparison = compute_stated_confidence_calibration(labelled_predictions, correctness)
     no_category_expected = [p for p in predictions if p.expected_category_id is None]
     no_category_predicted = [p for p in predictions if p.predicted_category_id is None]
     no_category_both = [p for p in no_category_expected if p.predicted_category_id is None]
@@ -232,6 +257,7 @@ def build_classification_report(predictions: list[LabeledPrediction], taxonomy_v
         expected_calibration_error=round(expected_calibration_error, 4),
         brier_score=round(brier_score, 4),
         mean_confidence=round(float(confidences.mean()) if len(confidences) else 0.0, 4),
+        stated_confidence_comparison=stated_confidence_comparison,
         per_category=compute_per_category_metrics(predictions, taxonomy_version),
         calibration_bins=calibration_bins,
         gap_products=summarize_gap_products(predictions, seed_category_ids),

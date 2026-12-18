@@ -84,7 +84,7 @@ python -m venv .venv && . .venv/bin/activate
 pip install -r requirements-dev.txt
 pip install --no-deps -e .
 cp .env.example .env          # then edit if you want another LLM provider
-make test                     # 97 tests, no downloads needed
+make test                     # 106 tests, no downloads needed
 ```
 
 The first real run downloads `Qwen/Qwen2.5-1.5B-Instruct` (about 3 GB) and `sentence-transformers/all-MiniLM-L6-v2` (about 90 MB) from Hugging Face.
@@ -143,8 +143,10 @@ Training writes `best.pt` and `last.pt` checkpoints. It logs parameters and metr
 
 ```bash
 make serve                         # or: uvicorn catalog_ml.api.app:create_app --factory --port 8000
-docker build -t catalog-ml . && docker run -p 8000:8000 --env-file .env catalog-ml
+docker build -t catalog-ml . && docker run -p 8000:8000 --env-file .env -v "$PWD/artifacts:/app/artifacts" catalog-ml
 ```
+
+The image runs as a non-root user (`appuser`) and has a health check. Models are downloaded on first use; mount a Hugging Face cache at `/app/.cache/huggingface` to reuse one. Behind an HTTPS proxy that re-signs TLS, pass `--build-arg BASE_IMAGE=<a python:3.13-slim image that trusts the proxy CA>` and the proxy build args.
 
 | Method and path | Purpose |
 | --- | --- |
@@ -220,17 +222,27 @@ The setup was as follows:
 - **Taxonomy:** the seed has 34 categories (24 leaves). They are a subset of the Shopify open product taxonomy, with descriptions written for this project.
 - **Products:** 147 synthetic products with known labels. 122 have a category in the seed, and 25 deliberately have none: pet supplies, smart watches, pickleball, and one prompt-injection item.
 - **Cost:** 170 classification calls, 83k input tokens, 7.2k output tokens, a median of 11 seconds per call, and $0 because the model ran locally.
+- **Calibration re-run:** 294 more classification calls (both versions, all products; 71 served from the cache), with about 109k input tokens and 9.5k output tokens counted.
 
-| Metric | Version 1 (seed) | Version 2 (after review) |
+Version 2 was measured twice. "After apply" is what the release flow produces: only the 25 products affected by the change set are re-classified, and the rest keep their version 1 answers. "Full re-run" classifies all 147 products again against version 2. In the full re-run the shortlist changes for some unaffected products too, because Pet Supplies is now a candidate and Sneakers is gone, and 10 answers changed.
+
+| Metric | Version 1 (seed) | Version 2, after apply | Version 2, full re-run |
+| --- | ---: | ---: | ---: |
+| Accuracy on labelled products | 84.4% | 85.2% | 82.0% |
+| Parent-level accuracy | 95.1% | 95.1% | 91.0% |
+| Top-level accuracy | 95.1% | 95.1% | 91.8% |
+| Gap products left unplaced | 11 / 25 | 2 / 25 | 2 / 25 |
+| Gap products placed in a newly approved category | 0 / 25 | 9 / 25 | 11 / 25 |
+| Gap products forced into an existing category | 14 / 25 | 14 / 25 | 12 / 25 |
+
+**Confidence calibration.** At first, confidence was the number the model wrote in its JSON answer. The 1.5B model writes 1.0 almost every time. The classifier now uses the model's own probability for the candidate number it chose: the product of the token probabilities of those digits, read from the generation scores (`classifier.confidence_source: token_probability`). The answers do not change, because decoding is still greedy. Only the confidence changes. The written value is still stored as `model_stated_confidence`, and each report shows both. The comparison below is on the same answers:
+
+| Labelled products | Written confidence: mean / ECE / Brier | Token probability: mean / ECE / Brier |
 | --- | ---: | ---: |
-| Accuracy on labelled products | 84.4% | 85.2% |
-| Parent-level accuracy | 95.1% | 95.1% |
-| Top-level accuracy | 95.1% | 95.1% |
-| Mean confidence | 1.000 | 1.000 |
-| Expected calibration error | 0.156 | 0.147 |
-| Gap products left unplaced | 11 / 25 | 2 / 25 |
-| Gap products placed in a newly approved category | 0 / 25 | 9 / 25 |
-| Gap products forced into an existing category | 14 / 25 | 14 / 25 |
+| Version 1 | 1.000 / 0.156 / 0.156 | 0.908 / 0.099 / 0.101 |
+| Version 2, full re-run | 0.999 / 0.179 / 0.178 | 0.927 / 0.114 / 0.119 |
+
+ECE uses 10 bins. In version 1, the 100 answers with token probability of 0.9 or more were 95% correct, and the 22 answers below 0.9 were 36% correct. The calibration is still not perfect: the bins between 0.3 and 0.9 hold only a few products each, and the model stays overconfident. Token probabilities come from the local Transformers provider. OpenAI-compatible servers return them when they support `logprobs`. The Anthropic API does not return them, so with that provider the classifier falls back to the written confidence.
 
 The full reports are in `artifacts/reports/classification/`: `v0001.md`, `v0002.md` and `reclassification_v0001_to_v0002.md`. These are generated files and are not committed.
 
@@ -248,7 +260,8 @@ The LLM wrote 9 proposals, and the judge filtered out 4 of them. **The review be
 
 **Honest reading of these numbers:**
 
-- The 1.5B model reports a confidence near 1.0 for almost every answer, so its confidence is not useful. The calibration error measures exactly this. The "low confidence" signal in the loop therefore adds almost nothing with this model, and only explicit "no category" answers reveal gaps.
+- The improvement loop above was run while confidence still came from the written value (always about 1.0). So its "low confidence" signal added almost nothing, and only explicit "no category" answers revealed gaps. The loop was not run again with token-probability confidence.
+- The full re-run of version 2 is 2.4 points less accurate than version 1. Re-classifying only the affected products hid this. The drop comes from shortlist changes after the merge, and it shows that a release should be checked with a full re-run as well.
 - 14 of 25 gap products were still forced into a wrong existing category. Smart watches went to Watches, pickleball gear went to Tennis, and Kitchen Appliances were often put in Cookware. The loop cannot see a gap the classifier hides.
 - The judge gave a score of 0.0 to sensible description fixes for "Tableware" and "Cycling". With this model the judge is unreliable.
 - The sample is small, synthetic, and built with known flaws. Treat these numbers as a check that the pipeline works end to end, not as a benchmark. A stronger model is a one-line config change.
@@ -332,17 +345,17 @@ The sources leave many details out. The choices below are ours, not facts about 
 
 ## Known limitations
 
-- The local 1.5B LLM is weak. Its confidence is not calibrated, it confuses close categories, and its judge scores are unreliable. Classification takes about 11 seconds per product on 4 CPU cores.
+- The local 1.5B LLM is weak. Even with token-probability confidence it stays overconfident, it confuses close categories, and its judge scores are unreliable. Classification takes about 11 seconds per product on 4 CPU cores.
 - The API has no authentication or roles. Anyone who can reach it can approve and apply changes, so put it behind your own auth before real use.
 - The file-based store suits one service instance. It uses in-process locks only, so several replicas would need a database.
 - Applying a change set re-classifies affected products synchronously, which can take minutes with a local model.
 - Recommender results come from one seed and one run on a small dataset, with no confidence intervals. The encoder is frozen; fine-tuning it (`fine_tune_text_encoder: true`) is implemented but was not run, because it is too slow on CPU.
 - The time of day is computed in UTC, because MovieLens timestamps have no timezone.
-- The Dockerfile was written but **not built** here, because this environment has no Docker and cannot reach the PyTorch CPU wheel index.
+- The Docker image was built and run here (2.35 GB on disk, mostly PyTorch). `/health` returned ok with taxonomy version 2, the container health check reported healthy, and a 70 KB body got a 413. A classification call inside the container was not tested, because the image does not bundle the model weights.
 
 ## What is left for later
 
-- Run Part 1 with a stronger model, or use log-probability-based confidence, and re-measure.
+- Run Part 1 with a stronger model and re-measure. Fit a post-hoc calibrator (for example, temperature or isotonic scaling) on a held-out labelled set, which this sample is too small for. Re-run the improvement loop with token-probability confidence.
 - Add attribute-level proposals and equivalence detection (as in the Shopify post), and domain-specific judges.
 - Let reviewers edit a proposal before approving it.
 - Run several seeds with confidence intervals, fine-tune the encoder on a GPU, and evaluate on a larger dataset.

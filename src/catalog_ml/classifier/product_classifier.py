@@ -5,7 +5,7 @@ from __future__ import annotations
 from catalog_ml.classifier.candidate_retrieval import CategoryCandidateRetriever, TextEncodingFunction
 from catalog_ml.classifier.schemas import ClassificationResult, ClassificationStatus, ModelClassificationAnswer, ProductInput
 from catalog_ml.common.config import ClassifierSettings, LLMSettings
-from catalog_ml.common.llm import LLMClient, LLMError, LLMRequest
+from catalog_ml.common.llm import LLMClient, LLMError, LLMRequest, LLMResponse, probability_of_json_number_field
 from catalog_ml.common.logging_setup import get_logger
 from catalog_ml.common.prompts import PromptLibrary
 from catalog_ml.common.text_safety import (
@@ -66,11 +66,20 @@ class ProductClassifier:
         candidate_ids = [candidate.category_id for candidate in candidates]
         request = self._build_request(sanitized_text, candidates)
         try:
-            answer = self.llm_client.complete_json(request, ModelClassificationAnswer)
+            answer, response = self.llm_client.complete_json_with_response(request, ModelClassificationAnswer)
         except LLMError as error:
             logger.warning("Classification of %s fell back: %s", product.product_id, error)
             return self._fallback_result(product.product_id, candidate_ids, injection_suspected, f"Model call failed: {error}")
-        return self._build_result_from_answer(product.product_id, answer, candidate_ids, injection_suspected)
+        confidence, confidence_source = self._choose_confidence(answer, response, request.assistant_prefix)
+        return self._build_result_from_answer(product.product_id, answer, candidate_ids, injection_suspected, confidence, confidence_source)
+
+    def _choose_confidence(self, answer: ModelClassificationAnswer, response: LLMResponse, assistant_prefix: str | None) -> tuple[float, str]:
+        """Use the model's token probability for its chosen number when configured and available."""
+        if self.classifier_settings.confidence_source == "token_probability":
+            token_probability = probability_of_json_number_field(response, "category_number", assistant_prefix)
+            if token_probability is not None:
+                return min(1.0, max(0.0, token_probability)), "token_probability"
+        return answer.confidence, "stated"
 
     def classify_many(self, products: list[ProductInput]) -> list[ClassificationResult]:
         """Classify several products, one at a time (responses are cached)."""
@@ -105,10 +114,17 @@ class ProductClassifier:
             max_output_tokens=self.llm_settings.max_output_tokens,
             temperature=self.llm_settings.temperature,
             purpose="product_classification",
+            return_token_log_probabilities=self.classifier_settings.confidence_source == "token_probability",
         )
 
     def _build_result_from_answer(
-        self, product_id: str, answer: ModelClassificationAnswer, candidate_ids: list[str], injection_suspected: bool
+        self,
+        product_id: str,
+        answer: ModelClassificationAnswer,
+        candidate_ids: list[str],
+        injection_suspected: bool,
+        confidence: float,
+        confidence_source: str,
     ) -> ClassificationResult:
         """Map the model's candidate numbers back to category IDs and build the result."""
         if answer.category_number > len(candidate_ids):
@@ -122,7 +138,9 @@ class ProductClassifier:
             status=ClassificationStatus.CLASSIFIED if chosen_category_id else ClassificationStatus.NO_MATCHING_CATEGORY,
             category_id=chosen_category_id,
             category_path=self.taxonomy_version.path_names(chosen_category_id) if chosen_category_id else [],
-            confidence=answer.confidence,
+            confidence=confidence,
+            confidence_source=confidence_source,
+            model_stated_confidence=answer.confidence,
             reason=answer.reason,
             alternative_category_id=alternative_category_id,
             taxonomy_version_number=self.taxonomy_version.version_number,
@@ -139,6 +157,7 @@ class ProductClassifier:
             status=ClassificationStatus.FALLBACK,
             category_id=None,
             confidence=0.0,
+            confidence_source="fallback",
             reason=reason[:600],
             taxonomy_version_number=self.taxonomy_version.version_number,
             prompt_version=self.classifier_settings.prompt_version,

@@ -26,6 +26,7 @@ from catalog_ml.common.llm.base import (
     LLMRequest,
     LLMResponse,
     LLMTransientError,
+    TokenLogProbability,
 )
 from catalog_ml.common.logging_setup import get_logger
 
@@ -34,6 +35,7 @@ logger = get_logger(__name__)
 ANTHROPIC_API_URL = "https://api.anthropic.com/v1/messages"
 ANTHROPIC_API_VERSION = "2023-06-01"
 RETRYABLE_STATUS_CODES = {408, 409, 500, 502, 503, 504, 529}
+MAX_RETURNED_TOKEN_LOG_PROBABILITIES = 64
 
 
 def parse_retry_after_header(response: httpx.Response) -> float | None:
@@ -93,6 +95,8 @@ class OpenAICompatibleProvider(LLMProvider):
             "max_tokens": request.max_output_tokens,
             "temperature": request.temperature,
         }
+        if request.return_token_log_probabilities:
+            payload["logprobs"] = True
         started_at = time.perf_counter()
         body = post_json(f"{self.base_url}/chat/completions", headers, payload, self.timeout_seconds, self.provider_name)
         try:
@@ -107,7 +111,23 @@ class OpenAICompatibleProvider(LLMProvider):
             provider_name=self.provider_name,
             model_name=self.model_name,
             latency_seconds=time.perf_counter() - started_at,
+            token_log_probabilities=parse_openai_token_log_probabilities(body),
         )
+
+
+def parse_openai_token_log_probabilities(body: dict[str, Any]) -> list[TokenLogProbability]:
+    """Read ``choices[0].logprobs.content`` from an OpenAI-style response, if present."""
+    try:
+        token_entries = body["choices"][0]["logprobs"]["content"] or []
+    except (KeyError, IndexError, TypeError):
+        return []
+    parsed_tokens: list[TokenLogProbability] = []
+    for token_entry in token_entries[:MAX_RETURNED_TOKEN_LOG_PROBABILITIES]:
+        try:
+            parsed_tokens.append(TokenLogProbability(token_text=str(token_entry["token"]), log_probability=min(0.0, float(token_entry["logprob"]))))
+        except (KeyError, TypeError, ValueError):
+            return []
+    return parsed_tokens
 
 
 class AnthropicProvider(LLMProvider):
@@ -205,9 +225,16 @@ class TransformersLocalProvider(LLMProvider):
             generation_options["temperature"] = request.temperature
         started_at = time.perf_counter()
         with self._generate_lock, torch.inference_mode():
-            generated_ids = self._model.generate(**encoded_prompt, **generation_options, pad_token_id=self._tokenizer.eos_token_id)
-        new_token_ids = generated_ids[0][prompt_token_count:]
+            generation_output = self._model.generate(
+                **encoded_prompt,
+                **generation_options,
+                pad_token_id=self._tokenizer.eos_token_id,
+                return_dict_in_generate=True,
+                output_scores=request.return_token_log_probabilities,
+            )
+        new_token_ids = generation_output.sequences[0][prompt_token_count:]
         completion_text = answer_prefix + self._tokenizer.decode(new_token_ids, skip_special_tokens=True)
+        token_log_probabilities = self._token_log_probabilities(new_token_ids, generation_output.scores) if request.return_token_log_probabilities else []
         return LLMResponse(
             text=completion_text,
             input_tokens=prompt_token_count,
@@ -215,10 +242,27 @@ class TransformersLocalProvider(LLMProvider):
             provider_name=self.provider_name,
             model_name=self.model_name,
             latency_seconds=time.perf_counter() - started_at,
+            token_log_probabilities=token_log_probabilities,
         )
+
+    def _token_log_probabilities(self, new_token_ids: Any, step_scores: Any) -> list[TokenLogProbability]:
+        """Turn the per-step logits from ``generate`` into token log probabilities.
+
+        With greedy decoding the scores are the raw logits, so the log-softmax is
+        the model's own probability for each chosen token.
+        """
+        import torch
+
+        token_log_probabilities: list[TokenLogProbability] = []
+        for token_id, logits in zip(new_token_ids[:MAX_RETURNED_TOKEN_LOG_PROBABILITIES], step_scores, strict=False):
+            log_probability = float(torch.log_softmax(logits[0].float(), dim=-1)[int(token_id)])
+            token_text = self._tokenizer.decode([int(token_id)], skip_special_tokens=True)
+            token_log_probabilities.append(TokenLogProbability(token_text=token_text, log_probability=min(0.0, log_probability)))
+        return token_log_probabilities
 
 
 FakeResponder = Callable[[LLMRequest], str]
+FakeTokenLogProbabilityResponder = Callable[[LLMRequest, str], list[TokenLogProbability]]
 
 
 def default_fake_responder(request: LLMRequest) -> str:
@@ -231,21 +275,29 @@ class FakeProvider(LLMProvider):
 
     provider_name = "fake"
 
-    def __init__(self, model_name: str = "fake-model", responder: FakeResponder | None = None) -> None:
+    def __init__(
+        self,
+        model_name: str = "fake-model",
+        responder: FakeResponder | None = None,
+        token_log_probability_responder: FakeTokenLogProbabilityResponder | None = None,
+    ) -> None:
         super().__init__(model_name)
         self.responder = responder or default_fake_responder
+        self.token_log_probability_responder = token_log_probability_responder
         self.received_requests: list[LLMRequest] = []
 
     def generate(self, request: LLMRequest) -> LLMResponse:
         """Return the scripted answer and record the request."""
         self.received_requests.append(request)
         completion_text = self.responder(request)
+        wants_log_probabilities = request.return_token_log_probabilities and self.token_log_probability_responder is not None
         return LLMResponse(
             text=completion_text,
             input_tokens=count_words_in_messages(request.messages),
             output_tokens=len(completion_text.split()),
             provider_name=self.provider_name,
             model_name=self.model_name,
+            token_log_probabilities=self.token_log_probability_responder(request, completion_text) if wants_log_probabilities else [],
         )
 
 

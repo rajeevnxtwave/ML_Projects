@@ -63,6 +63,8 @@ class ClassificationResult(BaseModel):
     category_id: str | None
     category_path: list[str] = Field(default_factory=list)
     confidence: float = Field(ge=0, le=1)
+    confidence_source: str = Field(default="stated", description="'token_probability', 'stated', or 'fallback'.")
+    model_stated_confidence: float | None = Field(default=None, ge=0, le=1, description="The confidence the model wrote in its answer, kept for comparison.")
     reason: str
     alternative_category_id: str | None = None
     taxonomy_version_number: int

@@ -52,6 +52,10 @@ class ClassifierSettings(BaseModel):
     retrieval_encoder_model_name: str = "sentence-transformers/all-MiniLM-L6-v2"
     labeled_products_path: Path = Path("data/sample/products/labeled_products.jsonl")
     low_confidence_threshold: float = Field(default=0.5, ge=0, le=1)
+    confidence_source: Literal["token_probability", "stated"] = Field(
+        default="token_probability",
+        description="token_probability: the model's probability for its chosen candidate number (falls back to the stated value when the provider gives no token probabilities). stated: the confidence the model writes in its JSON.",
+    )
     max_title_characters: int = Field(default=300, gt=0)
     max_description_characters: int = Field(default=2000, gt=0)
     max_attribute_count: int = Field(default=30, gt=0)

@@ -127,3 +127,18 @@ def test_labels_follow_approved_merges_only() -> None:
     )
     labels = resolve_expected_labels(products, [change_set])
     assert labels == {"p1": "aa-8-1", "p2": None, "p3": "aa-8-1"}
+
+
+def test_report_compares_written_confidence_when_every_prediction_has_one(taxonomy_version: TaxonomyVersion) -> None:
+    predictions = [
+        LabeledPrediction(product_id="a", expected_category_id="aa-8-1", predicted_category_id="aa-8-1", confidence=0.9, model_stated_confidence=1.0),
+        LabeledPrediction(product_id="b", expected_category_id="aa-8-1", predicted_category_id="aa-8-8", confidence=0.3, model_stated_confidence=1.0),
+    ]
+    report = build_classification_report(predictions, taxonomy_version, {"aa-8-1", "aa-8-8"})
+    assert report.stated_confidence_comparison is not None
+    assert report.stated_confidence_comparison.mean_confidence == 1.0
+    assert report.stated_confidence_comparison.brier_score == pytest.approx(0.5)
+    assert report.brier_score < report.stated_confidence_comparison.brier_score
+
+    without_written_values = [prediction.model_copy(update={"model_stated_confidence": None}) for prediction in predictions]
+    assert build_classification_report(without_written_values, taxonomy_version, {"aa-8-1", "aa-8-8"}).stated_confidence_comparison is None

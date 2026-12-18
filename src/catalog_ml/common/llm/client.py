@@ -136,8 +136,13 @@ class LLMClient:
         Raises ``LLMOutputError`` when the model output does not fit the schema,
         and other ``LLMError`` types when the call itself fails.
         """
+        parsed_answer, _ = self.complete_json_with_response(request, schema)
+        return parsed_answer
+
+    def complete_json_with_response(self, request: LLMRequest, schema: type[SchemaType]) -> tuple[SchemaType, LLMResponse]:
+        """Like ``complete_json``, but also return the raw response (for token probabilities)."""
         response = self.complete(request)
-        return parse_json_with_schema(response.text, schema)
+        return parse_json_with_schema(response.text, schema), response
 
 
 def build_llm_client(llm_settings: LLMSettings, provider: LLMProvider | None = None) -> LLMClient:

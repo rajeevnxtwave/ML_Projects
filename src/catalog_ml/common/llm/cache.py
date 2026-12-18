@@ -21,6 +21,8 @@ def build_cache_key(provider_name: str, model_name: str, request: LLMRequest) ->
         "temperature": request.temperature,
         "assistant_prefix": request.assistant_prefix,
     }
+    if request.return_token_log_probabilities:
+        key_material["return_token_log_probabilities"] = True
     serialized = json.dumps(key_material, sort_keys=True, ensure_ascii=False)
     return hashlib.sha256(serialized.encode("utf-8")).hexdigest()
 

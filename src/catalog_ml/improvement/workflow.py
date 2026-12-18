@@ -109,9 +109,9 @@ class TaxonomyWorkflow:
         """Where the classification results for a version are stored."""
         return self.classifications_directory / f"v{version_number:04d}.jsonl"
 
-    def classify_labeled_products(self) -> list[ClassifiedProduct]:
-        """Classify the whole labelled sample with the active version and save the results."""
-        classifier = self.classifier_for_version()
+    def classify_labeled_products(self, version_number: int | None = None) -> list[ClassifiedProduct]:
+        """Classify the whole labelled sample with a version (the active one by default) and save the results."""
+        classifier = self.classifier_for_version(version_number)
         products = self.load_labeled_products()
         classified_products: list[ClassifiedProduct] = []
         for product_number, product in enumerate(products, start=1):
@@ -150,6 +150,7 @@ class TaxonomyWorkflow:
                 expected_category_id=expected_labels[classified.product.product_id],
                 predicted_category_id=classified.result.category_id,
                 confidence=classified.result.confidence,
+                model_stated_confidence=None if classified.result.status == ClassificationStatus.FALLBACK else classified.result.model_stated_confidence,
                 is_fallback=classified.result.status == ClassificationStatus.FALLBACK,
             )
             for classified in classified_products

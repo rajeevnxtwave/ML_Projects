@@ -29,6 +29,7 @@ classifier:
   retrieval_encoder_model_name: sentence-transformers/all-MiniLM-L6-v2
   labeled_products_path: data/sample/products/labeled_products.jsonl
   low_confidence_threshold: 0.5
+  confidence_source: token_probability
   max_title_characters: 300
   max_description_characters: 1500
   max_attribute_count: 20

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import math
 from pathlib import Path
 
 import pytest
@@ -11,7 +12,7 @@ from pydantic import ValidationError
 from catalog_ml.classifier.product_classifier import ProductClassifier
 from catalog_ml.classifier.schemas import ClassificationStatus, ProductInput
 from catalog_ml.common.config import Settings
-from catalog_ml.common.llm import FakeProvider, LLMClient, LLMRequest, LLMTransientError
+from catalog_ml.common.llm import FakeProvider, LLMClient, LLMRequest, LLMTransientError, TokenLogProbability
 from catalog_ml.common.prompts import PromptLibrary
 from catalog_ml.taxonomy.store import TaxonomyStore
 from tests.conftest import hashing_encode
@@ -101,3 +102,32 @@ def test_input_schema_rejects_oversized_or_invalid_products() -> None:
         ProductInput(product_id="p1", title="x", description="d" * 20_001)
     with pytest.raises(ValidationError):
         ProductInput(product_id="p1", title="x", attributes={f"k{index}": "v" for index in range(101)})
+
+
+def test_confidence_comes_from_token_probability_when_provider_gives_it(test_settings: Settings, prompts_directory: Path) -> None:
+    taxonomy_version = TaxonomyStore(test_settings.taxonomy.store_directory).initialize_from_seed(test_settings.taxonomy.seed_taxonomy_path)
+    provider = FakeProvider(
+        responder=answer(2, confidence=1.0),
+        token_log_probability_responder=lambda request, text: [TokenLogProbability(token_text="2", log_probability=math.log(0.35)), TokenLogProbability(token_text=",", log_probability=0.0)],
+    )
+    llm_client = LLMClient(provider, max_retries=1, requests_per_minute=100_000, retry_wait_multiplier_seconds=0.0)
+    classifier = ProductClassifier(taxonomy_version, llm_client, test_settings.classifier, test_settings.llm, PromptLibrary(prompts_directory), hashing_encode)
+    result = classifier.classify(sample_product())
+    assert provider.received_requests[0].return_token_log_probabilities is True
+    assert result.confidence == pytest.approx(0.35)
+    assert result.confidence_source == "token_probability"
+    assert result.model_stated_confidence == 1.0
+
+
+def test_confidence_falls_back_to_stated_value_without_token_probabilities(test_settings: Settings, prompts_directory: Path) -> None:
+    classifier, _ = build_classifier(test_settings, prompts_directory, answer(1, confidence=0.65))
+    result = classifier.classify(sample_product())
+    assert result.confidence == pytest.approx(0.65)
+    assert result.confidence_source == "stated"
+
+
+def test_stated_confidence_source_does_not_request_token_probabilities(test_settings: Settings, prompts_directory: Path) -> None:
+    test_settings.classifier.confidence_source = "stated"
+    classifier, provider = build_classifier(test_settings, prompts_directory, answer(1, confidence=0.65))
+    classifier.classify(sample_product())
+    assert provider.received_requests[0].return_token_log_probabilities is False
