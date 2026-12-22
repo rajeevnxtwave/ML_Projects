@@ -1,0 +1,224 @@
+{
+    "responses": [
+        {
+            "items": [
+                {
+                    "item_id": 260,
+                    "title": "Star Wars: Episode IV - A New Hope (1977)",
+                    "genres": [
+                        "Action",
+                        "Adventure",
+                        "Sci-Fi"
+                    ],
+                    "score": 3.56146
+                },
+                {
+                    "item_id": 1356,
+                    "title": "Star Trek: First Contact (1996)",
+                    "genres": [
+                        "Action",
+                        "Adventure",
+                        "Sci-Fi",
+                        "Thriller"
+                    ],
+                    "score": 3.23807
+                },
+                {
+                    "item_id": 2571,
+                    "title": "Matrix, The (1999)",
+                    "genres": [
+                        "Action",
+                        "Sci-Fi",
+                        "Thriller"
+                    ],
+                    "score": 3.11064
+                },
+                {
+                    "item_id": 2761,
+                    "title": "Iron Giant, The (1999)",
+                    "genres": [
+                        "Adventure",
+                        "Animation",
+                        "Children",
+                        "Drama",
+                        "Sci-Fi"
+                    ],
+                    "score": 2.92792
+                },
+                {
+                    "item_id": 1198,
+                    "title": "Raiders of the Lost Ark (Indiana Jones and the Raiders of the Lost Ark) (1981)",
+                    "genres": [
+                        "Action",
+                        "Adventure"
+                    ],
+                    "score": 2.91639
+                }
+            ],
+            "user_text": "Context: it is afternoon on a Monday, and the member is using a tv.\nRecent activity: 3 titles rated in the past 7 days; last activity 1 day ago.\nMost recent titles, newest first:\n- Monsters, Inc. (2001) [Adventure, Animation, Children, Comedy, Fantasy]: rated 4 of 5, liked it\n- Bug's Life, A (1998) [Adventure, Animation, Children, Comedy]: rated 4.5 of 5, liked it\n- Toy Story (1995) [Adventure, Animation, Children, Comedy, Fantasy]: rated 5 of 5, liked it\nTask: recommend the title this member is most likely to watch and enjoy next.",
+            "from_cache": false
+        },
+        {
+            "items": [
+                {
+                    "item_id": 2571,
+                    "title": "Matrix, The (1999)",
+                    "genres": [
+                        "Action",
+                        "Sci-Fi",
+                        "Thriller"
+                    ],
+                    "score": 4.09986
+                },
+                {
+                    "item_id": 2762,
+                    "title": "Sixth Sense, The (1999)",
+                    "genres": [
+                        "Drama",
+                        "Horror",
+                        "Mystery"
+                    ],
+                    "score": 3.99231
+                },
+                {
+                    "item_id": 593,
+                    "title": "Silence of the Lambs, The (1991)",
+                    "genres": [
+                        "Crime",
+                        "Horror",
+                        "Thriller"
+                    ],
+                    "score": 3.98956
+                },
+                {
+                    "item_id": 1214,
+                    "title": "Alien (1979)",
+                    "genres": [
+                        "Horror",
+                        "Sci-Fi"
+                    ],
+                    "score": 3.83492
+                },
+                {
+                    "item_id": 2959,
+                    "title": "Fight Club (1999)",
+                    "genres": [
+                        "Action",
+                        "Crime",
+                        "Drama",
+                        "Thriller"
+                    ],
+                    "score": 3.73226
+                }
+            ],
+            "user_text": "Context: it is late night on a Thursday, and the member is using a laptop.\nRecent activity: 3 titles rated in the past 7 days; last activity 1 day ago.\nMost recent titles, newest first:\n- Blair Witch Project, The (1999) [Drama, Horror, Thriller]: rated 3.5 of 5, thought it was okay\n- Exorcist, The (1973) [Horror, Mystery]: rated 4 of 5, liked it\n- Shining, The (1980) [Horror]: rated 4.5 of 5, liked it\nTask: recommend the title this member is most likely to watch and enjoy next.",
+            "from_cache": false
+        },
+        {
+            "items": [
+                {
+                    "item_id": 440,
+                    "title": "Dave (1993)",
+                    "genres": [
+                        "Comedy",
+                        "Romance"
+                    ],
+                    "score": 5.22082
+                },
+                {
+                    "item_id": 39,
+                    "title": "Clueless (1995)",
+                    "genres": [
+                        "Comedy",
+                        "Romance"
+                    ],
+                    "score": 5.19422
+                },
+                {
+                    "item_id": 339,
+                    "title": "While You Were Sleeping (1995)",
+                    "genres": [
+                        "Comedy",
+                        "Romance"
+                    ],
+                    "score": 4.94599
+                },
+                {
+                    "item_id": 11,
+                    "title": "American President, The (1995)",
+                    "genres": [
+                        "Comedy",
+                        "Drama",
+                        "Romance"
+                    ],
+                    "score": 4.72627
+                },
+                {
+                    "item_id": 222,
+                    "title": "Circle of Friends (1995)",
+                    "genres": [
+                        "Drama",
+                        "Romance"
+                    ],
+                    "score": 4.5939
+                }
+            ],
+            "user_text": "Context: it is morning on a Sunday, and the member is using a mobile.\nRecent activity: 3 titles rated in the past 7 days; last activity 0 days ago.\nMost recent titles, newest first:\n- Sleepless in Seattle (1993) [Comedy, Drama, Romance]: rated 4.5 of 5, liked it\n- When Harry Met Sally... (1989) [Comedy, Romance]: rated 5 of 5, liked it\n- Pretty Woman (1990) [Comedy, Romance]: rated 4 of 5, liked it\nTask: recommend the title this member is most likely to watch and enjoy next.",
+            "from_cache": false
+        },
+        {
+            "items": [
+                {
+                    "item_id": 260,
+                    "title": "Star Wars: Episode IV - A New Hope (1977)",
+                    "genres": [
+                        "Action",
+                        "Adventure",
+                        "Sci-Fi"
+                    ],
+                    "score": 4.12844
+                },
+                {
+                    "item_id": 527,
+                    "title": "Schindler's List (1993)",
+                    "genres": [
+                        "Drama",
+                        "War"
+                    ],
+                    "score": 3.70181
+                },
+                {
+                    "item_id": 150,
+                    "title": "Apollo 13 (1995)",
+                    "genres": [
+                        "Adventure",
+                        "Drama",
+                        "IMAX"
+                    ],
+                    "score": 3.52924
+                },
+                {
+                    "item_id": 1198,
+                    "title": "Raiders of the Lost Ark (Indiana Jones and the Raiders of the Lost Ark) (1981)",
+                    "genres": [
+                        "Action",
+                        "Adventure"
+                    ],
+                    "score": 3.4678
+                },
+                {
+                    "item_id": 593,
+                    "title": "Silence of the Lambs, The (1991)",
+                    "genres": [
+                        "Crime",
+                        "Horror",
+                        "Thriller"
+                    ],
+                    "score": 3.35457
+                }
+            ],
+            "user_text": "Context: it is morning on a Tuesday, and the member is using a tv.\nThe member is new and has not watched anything yet.\nTask: recommend the title this member is most likely to watch and enjoy next.",
+            "from_cache": false
+        }
+    ]
+}

@@ -70,6 +70,7 @@ prompts/         versioned prompt and template files (YAML + Jinja)
 configs/         default.yaml, movielens.env, seed-taxonomy selection, sample product spec
 data/sample/     seed taxonomy, 147 labelled products, synthetic MovieLens-format sample
 scripts/         build seed taxonomy, generate sample data, download MovieLens
+data/sample/api_examples/  sample requests and captured responses for the API
 tests/           unit/, integration/ (mocked LLM, tiny offline encoder), smoke/
 ```
 

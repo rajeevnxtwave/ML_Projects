@@ -1,0 +1,17 @@
+{
+  "requests": [
+    {"history": [{"item_id": 1, "timestamp": 1500000000, "rating": 5.0},
+                 {"item_id": 2355, "timestamp": 1500100000, "rating": 4.5},
+                 {"item_id": 4886, "timestamp": 1500200000, "rating": 4.0}],
+     "context": {"timestamp": 1500300000, "device": "tv"}, "top_n": 5},
+    {"history": [{"item_id": 1258, "timestamp": 1510000000, "rating": 4.5},
+                 {"item_id": 1997, "timestamp": 1510050000, "rating": 4.0},
+                 {"item_id": 2710, "timestamp": 1510100000, "rating": 3.5}],
+     "context": {"timestamp": 1510200000, "device": "laptop"}, "top_n": 5},
+    {"history": [{"item_id": 597, "timestamp": 1520000000, "rating": 4.0},
+                 {"item_id": 1307, "timestamp": 1520050000, "rating": 5.0},
+                 {"item_id": 539, "timestamp": 1520100000, "rating": 4.5}],
+     "context": {"timestamp": 1520150000, "device": "mobile"}, "top_n": 5},
+    {"history": [], "context": {"timestamp": 1530000000, "device": "tv"}, "top_n": 5}
+  ]
+}

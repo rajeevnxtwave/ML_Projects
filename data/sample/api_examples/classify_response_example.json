@@ -1,0 +1,228 @@
+{
+    "results": [
+        {
+            "product_id": "try-01",
+            "status": "classified",
+            "category_id": "el-2-2-7",
+            "category_path": [
+                "Electronics",
+                "Audio",
+                "Headphones & Headsets"
+            ],
+            "confidence": 0.9988276413324673,
+            "confidence_source": "token_probability",
+            "model_stated_confidence": 1.0,
+            "reason": "The product is described as wireless noise cancelling headphones, which falls under the 'Audio' category.",
+            "alternative_category_id": null,
+            "taxonomy_version_number": 2,
+            "prompt_version": "v1",
+            "model_name": "Qwen/Qwen2.5-1.5B-Instruct",
+            "candidate_category_ids": [
+                "el-2-2-7",
+                "el-2-2-10",
+                "aa-6-11",
+                "sg-4-4",
+                "el-6-6",
+                "aa-8-1",
+                "aa-1-10",
+                "aa-1-12"
+            ],
+            "prompt_injection_suspected": false
+        },
+        {
+            "product_id": "try-02",
+            "status": "classified",
+            "category_id": "aa-8-1",
+            "category_path": [
+                "Apparel & Accessories",
+                "Shoes",
+                "Athletic Shoes"
+            ],
+            "confidence": 0.9876075308695555,
+            "confidence_source": "token_probability",
+            "model_stated_confidence": 1.0,
+            "reason": "The product title mentions 'Trail Running Shoes', which falls under athletic shoes.",
+            "alternative_category_id": null,
+            "taxonomy_version_number": 2,
+            "prompt_version": "v1",
+            "model_name": "Qwen/Qwen2.5-1.5B-Instruct",
+            "candidate_category_ids": [
+                "aa-8-1",
+                "aa-8-3",
+                "aa-8-6",
+                "aa-1-12",
+                "sg-4-2",
+                "sg-1-20",
+                "aa-1-13",
+                "aa-1-10"
+            ],
+            "prompt_injection_suspected": false
+        },
+        {
+            "product_id": "try-03",
+            "status": "classified",
+            "category_id": "hg-11-2",
+            "category_path": [
+                "Home & Garden",
+                "Kitchen & Dining",
+                "Cookware & Bakeware"
+            ],
+            "confidence": 0.9994658701782768,
+            "confidence_source": "token_probability",
+            "model_stated_confidence": 1.0,
+            "reason": "The product is a nonstick frying pan which falls under the category of cookware.",
+            "alternative_category_id": null,
+            "taxonomy_version_number": 2,
+            "prompt_version": "v1",
+            "model_name": "Qwen/Qwen2.5-1.5B-Instruct",
+            "candidate_category_ids": [
+                "hg-11-2",
+                "hg-11-7",
+                "hg-11-10",
+                "el-6-8",
+                "aa-6-9",
+                "el-6-6",
+                "sg-1-20",
+                "sg-4-2"
+            ],
+            "prompt_injection_suspected": false
+        },
+        {
+            "product_id": "try-04",
+            "status": "classified",
+            "category_id": "sg-4-2",
+            "category_path": [
+                "Sporting Goods",
+                "Outdoor Recreation",
+                "Camping & Hiking"
+            ],
+            "confidence": 0.9998761568862077,
+            "confidence_source": "token_probability",
+            "model_stated_confidence": 1.0,
+            "reason": "The product is a two-person dome tent designed for outdoor recreation, which falls under the 'Outdoor Recreation' category.",
+            "alternative_category_id": null,
+            "taxonomy_version_number": 2,
+            "prompt_version": "v1",
+            "model_name": "Qwen/Qwen2.5-1.5B-Instruct",
+            "candidate_category_ids": [
+                "sg-4-2",
+                "aa-1-10",
+                "sg-4-4",
+                "aa-1-4",
+                "aa-1-12",
+                "aa-8-3",
+                "sg-1-20",
+                "aa-6-9"
+            ],
+            "prompt_injection_suspected": false
+        },
+        {
+            "product_id": "try-05",
+            "status": "classified",
+            "category_id": "aa-6-8",
+            "category_path": [
+                "Apparel & Accessories",
+                "Jewelry",
+                "Necklaces"
+            ],
+            "confidence": 0.9997412635798326,
+            "confidence_source": "token_probability",
+            "model_stated_confidence": 1.0,
+            "reason": "The necklace has a pendant, which matches the definition of a jewelry item.",
+            "alternative_category_id": null,
+            "taxonomy_version_number": 2,
+            "prompt_version": "v1",
+            "model_name": "Qwen/Qwen2.5-1.5B-Instruct",
+            "candidate_category_ids": [
+                "aa-6-8",
+                "aa-6-9",
+                "aa-6-11",
+                "hg-11-10",
+                "sg-4-4",
+                "aa-1-4",
+                "sg-1-20",
+                "aa-1-13"
+            ],
+            "prompt_injection_suspected": false
+        },
+        {
+            "product_id": "try-06",
+            "status": "no_matching_category",
+            "category_id": null,
+            "category_path": [],
+            "confidence": 0.8770807321590901,
+            "confidence_source": "token_probability",
+            "model_stated_confidence": 0.95,
+            "reason": "The product is about a dog harness which falls under the category of apparel and accessories.",
+            "alternative_category_id": "aa-1-12",
+            "taxonomy_version_number": 2,
+            "prompt_version": "v1",
+            "model_name": "Qwen/Qwen2.5-1.5B-Instruct",
+            "candidate_category_ids": [
+                "aa-1-12",
+                "aa-1-10",
+                "aa-1-13",
+                "aa-1-4",
+                "aa-6-8",
+                "new-pet-supplies",
+                "sg-4-4",
+                "aa-8-6"
+            ],
+            "prompt_injection_suspected": false
+        },
+        {
+            "product_id": "try-07",
+            "status": "classified",
+            "category_id": "sg-1-20",
+            "category_path": [
+                "Sporting Goods",
+                "Athletics",
+                "Tennis"
+            ],
+            "confidence": 0.9990546112636168,
+            "confidence_source": "token_probability",
+            "model_stated_confidence": 1.0,
+            "reason": "The product is a pickleball paddle, which falls under the 'Athletics' category within 'Tennis'.",
+            "alternative_category_id": null,
+            "taxonomy_version_number": 2,
+            "prompt_version": "v1",
+            "model_name": "Qwen/Qwen2.5-1.5B-Instruct",
+            "candidate_category_ids": [
+                "sg-1-20",
+                "sg-4-2",
+                "sg-4-4",
+                "hg-11-10",
+                "aa-8-6",
+                "el-6-8",
+                "aa-8-1",
+                "hg-11-2"
+            ],
+            "prompt_injection_suspected": false
+        },
+        {
+            "product_id": "try-08",
+            "status": "no_matching_category",
+            "category_id": null,
+            "category_path": [],
+            "confidence": 0.7645978584075451,
+            "confidence_source": "token_probability",
+            "model_stated_confidence": 1.0,
+            "reason": "The product does not match any of the given categories.",
+            "alternative_category_id": null,
+            "taxonomy_version_number": 2,
+            "prompt_version": "v1",
+            "model_name": "Qwen/Qwen2.5-1.5B-Instruct",
+            "candidate_category_ids": [
+                "el-6-6",
+                "aa-1-10",
+                "el-6-3",
+                "aa-1-13",
+                "el-2-2-7",
+                "el-6-8",
+                "aa-1-4",
+                "el-2-2-10"
+            ],
+            "prompt_injection_suspected": true
+        }
+    ]
+}
