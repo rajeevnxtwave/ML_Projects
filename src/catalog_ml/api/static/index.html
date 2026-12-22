@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Catalog ML</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <link rel="icon" href="ui/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="ui/styles.css">
+  <script type="module" src="ui/app.js"></script>
+</head>
+<body data-view="classify">
+  <header class="bar">
+    <a class="brand" href="#classify">Catalog ML</a>
+    <nav aria-label="Main">
+      <a href="#classify">Classify</a>
+      <a href="#recommend">Recommend</a>
+      <a href="#taxonomy">Taxonomy</a>
+    </nav>
+    <p id="service-status" role="status">Connecting</p>
+  </header>
+
+  <main>
+    <section id="view-classify" class="view" aria-labelledby="classify-heading">
+      <div class="field classify-field">
+        <div class="lede">
+          <h1 id="classify-heading">Where does this product belong?</h1>
+          <p>Describe a product. The language model picks its place in the category tree and says why.</p>
+          <h2 class="small-heading">Try a sample</h2>
+          <div id="sample-products" class="chips"></div>
+        </div>
+        <form id="product-form" class="ticket" novalidate>
+          <label for="product-title">Product title</label>
+          <input id="product-title" maxlength="1000" autocomplete="off" required>
+          <label for="product-description">Description <span class="optional">optional</span></label>
+          <textarea id="product-description" rows="3" maxlength="20000"></textarea>
+          <div id="attribute-rows"></div>
+          <button type="button" id="add-attribute" class="quiet">Add a detail, such as color or size</button>
+          <p id="product-form-error" class="form-error" role="alert" hidden></p>
+          <button type="submit" class="primary">Classify product</button>
+        </form>
+      </div>
+      <div class="ground">
+        <div id="classification-results" aria-live="polite"></div>
+        <div id="category-overview"></div>
+      </div>
+    </section>
+
+    <section id="view-recommend" class="view" aria-labelledby="recommend-heading" hidden>
+      <div class="field recommend-field">
+        <div class="lede">
+          <h1 id="recommend-heading">What should they watch next?</h1>
+          <p>Build a viewing history. The model reads it as plain text and scores every movie in the catalog.</p>
+          <h2 class="small-heading">Start from a viewer</h2>
+          <div id="viewer-presets" class="chips"></div>
+          <div class="choices">
+            <fieldset id="device-choices" class="segments"><legend>Watching on</legend></fieldset>
+            <fieldset id="daypart-choices" class="segments"><legend>Time of day</legend></fieldset>
+          </div>
+        </div>
+        <div class="history-panel">
+          <label for="movie-search">Add a movie they watched</label>
+          <div class="search">
+            <input id="movie-search" type="search" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="movie-search-results" aria-autocomplete="list" placeholder="Search by title">
+            <ul id="movie-search-results" role="listbox" aria-label="Matching movies" hidden></ul>
+          </div>
+          <ol id="viewing-history"></ol>
+        </div>
+      </div>
+      <div class="ground">
+        <div id="recommendation-results" aria-live="polite"></div>
+      </div>
+    </section>
+
+    <section id="view-taxonomy" class="view" aria-labelledby="taxonomy-heading" hidden>
+      <div class="field taxonomy-field">
+        <div class="lede">
+          <h1 id="taxonomy-heading">Category tree</h1>
+          <p id="taxonomy-summary"></p>
+        </div>
+        <div class="reviewer">
+          <label for="reviewer-name">Your name, recorded with each decision</label>
+          <input id="reviewer-name" maxlength="80" autocomplete="name">
+          <button type="button" id="find-improvements" class="primary">Look for improvements</button>
+          <p id="improvement-status" role="status"></p>
+        </div>
+      </div>
+      <div class="ground">
+        <div id="taxonomy-error" class="notice" role="alert" hidden></div>
+        <div id="change-sets"></div>
+        <h2>All categories</h2>
+        <div id="taxonomy-tree"></div>
+        <h2>Version history</h2>
+        <ol id="version-history"></ol>
+      </div>
+    </section>
+  </main>
+
+  <dialog id="confirm-dialog" aria-labelledby="confirm-title">
+    <form method="dialog">
+      <h2 id="confirm-title"></h2>
+      <p id="confirm-text"></p>
+      <div id="confirm-reason-row"><label for="confirm-reason">Reason</label><input id="confirm-reason" maxlength="1000"></div>
+      <div class="actions">
+        <button value="cancel" class="quiet" formnovalidate>Cancel</button>
+        <button value="confirm" id="confirm-button" class="primary"></button>
+      </div>
+    </form>
+  </dialog>
+</body>
+</html>

@@ -15,6 +15,9 @@ catalog-ml = "catalog_ml.cli:main"
 [tool.setuptools.packages.find]
 where = ["src"]
 
+[tool.setuptools.package-data]
+"catalog_ml.api" = ["static/**/*"]
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-q"

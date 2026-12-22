@@ -41,7 +41,8 @@ flowchart LR
   end
 
   EVAL[catalog_ml.evaluation: classification + ranking metrics, reports]
-  API[FastAPI: /v1/classify, /v1/taxonomy/*, /v1/recommendations, /health]
+  API[FastAPI: /v1/classify, /v1/taxonomy/*, /v1/recommendations, /v1/catalog/items, /health]
+  WEB[Web interface: classify, recommend, taxonomy review] --> API
 
   common --> part1
   common --> part2
@@ -64,8 +65,9 @@ src/catalog_ml/
   recommender/   data preparation + time split, history-to-text, model, training,
                  inference, baselines, offline evaluation, workflow, CLI commands
   evaluation/    classification metrics, label carry-forward, ranking metrics, reports
-  api/           FastAPI app and request/response schemas
+  api/           FastAPI app, request/response schemas, and static/ (the web interface)
   cli.py         `catalog-ml` command
+docs/images/     screenshots of the web interface
 prompts/         versioned prompt and template files (YAML + Jinja)
 configs/         default.yaml, movielens.env, seed-taxonomy selection, sample product spec
 data/sample/     seed taxonomy, 147 labelled products, synthetic MovieLens-format sample
@@ -85,7 +87,7 @@ python -m venv .venv && . .venv/bin/activate
 pip install -r requirements-dev.txt
 pip install --no-deps -e .
 cp .env.example .env          # then edit if you want another LLM provider
-make test                     # 106 tests, no downloads needed
+make test                     # 115 tests, no downloads needed
 ```
 
 The first real run downloads `Qwen/Qwen2.5-1.5B-Instruct` (about 3 GB) and `sentence-transformers/all-MiniLM-L6-v2` (about 90 MB) from Hugging Face.
@@ -140,6 +142,19 @@ catalog-ml recommender-evaluate --checkpoint artifacts/recommender/movielens/che
 
 Training writes `best.pt` and `last.pt` checkpoints. It logs parameters and metrics per epoch to MLflow, in a local SQLite database at `artifacts/mlflow.db`; view them with `mlflow ui --backend-store-uri sqlite:///artifacts/mlflow.db`. The loss is set with `recommender.loss_name`: either `full_softmax` over the whole catalog, or `sampled_softmax` with `sampled_negative_count`. Each example's loss is weighted by its rating when `rating_weighted_loss` is on.
 
+### Web interface
+
+Start the server with `make serve` and open <http://localhost:8000>. The page has three views:
+
+![Classify view with the route through the category tree](docs/images/web_interface_classify.png)
+![Recommend view with illustrated posters](docs/images/web_interface_recommend.png)
+
+- **Classify:** describe a product, or try one of the 8 samples. Each result shows the route through the category tree, the confidence, the reason and the other shortlisted categories. Products run one at a time, so each result appears as soon as it is ready.
+- **Recommend:** build a viewing history by searching the catalog and rating titles, and choose a device and time of day. The top 10 updates after every change, next to the exact text the model read. It needs a trained checkpoint. To use the MovieLens one, start the server with `set -a; . configs/movielens.env; set +a; make serve`.
+- **Taxonomy:** browse the category tree, ask the model for improvements (run `catalog-ml classify` once first, because it learns from those results), approve or reject each proposal, apply the approved ones, and switch between versions.
+
+The interface is plain HTML, CSS and JavaScript in `src/catalog_ml/api/static/`, with no build step and no requests to other sites. The posters are drawn from each movie's genres; no studio artwork is used. The bundled Barlow fonts are under the SIL Open Font License.
+
 ### API
 
 ```bash
@@ -160,6 +175,8 @@ The image runs as a non-root user (`appuser`) and has a health check. Models are
 | `POST /v1/taxonomy/change-sets/{id}/apply` and `.../discard` | Release or close a change set |
 | `POST /v1/taxonomy/rollback` | Make an earlier version active |
 | `POST /v1/recommendations` | Top-N items for 1 to 32 requests, served in one batch |
+| `GET /v1/catalog/items[?query=&item_id=&limit=]` | Search catalog titles, or look items up by ID |
+| `GET /` | The web interface |
 
 Request bodies over 64 KB are rejected with a 413. Unknown change sets and versions return 404. A change set that is not ready to apply returns 409.
 
