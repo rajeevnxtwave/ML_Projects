@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -115,3 +116,32 @@ def test_recommendations_endpoint_batches_requests(api_client: TestClient) -> No
     responses = response.json()["responses"]
     assert [len(item["items"]) for item in responses] == [4, 2]
     assert api_client.get("/health").json()["recommender_loaded"] is True
+
+
+def test_catalog_items_can_be_searched_and_looked_up_by_id(api_client: TestClient) -> None:
+    search = api_client.get("/v1/catalog/items", params={"query": "velvet", "limit": 3})
+    assert search.status_code == 200
+    assert len(search.json()) == 3
+    assert all("velvet" in item["title"].lower() for item in search.json())
+
+    lookup = api_client.get("/v1/catalog/items", params={"item_id": [3, 1, 999_999]})
+    assert [item["item_id"] for item in lookup.json()] == [3, 1]
+    assert api_client.get("/v1/catalog/items", params={"limit": 1000}).status_code == 422
+
+
+def test_missing_recommender_data_returns_service_unavailable(test_settings: Settings, prompts_directory: Path, scripted_llm_client: LLMClient) -> None:
+    test_settings.recommender.movies_path = Path("does/not/exist.csv")
+    workflow = TaxonomyWorkflow(test_settings, llm_client=scripted_llm_client, encode_texts=hashing_encode, prompt_library=PromptLibrary(prompts_directory))
+    client = TestClient(create_app(test_settings, taxonomy_workflow=workflow))
+    response = client.get("/v1/catalog/items")
+    assert response.status_code == 503
+    assert "exist.csv" in response.json()["detail"]
+
+
+def test_web_interface_and_its_assets_are_served(api_client: TestClient) -> None:
+    page = api_client.get("/")
+    assert page.status_code == 200
+    assert page.headers["content-type"].startswith("text/html")
+    asset_paths = re.findall(r'(?:src|href)="(ui/[^"]+)"', page.text)
+    assert asset_paths
+    assert all(api_client.get(f"/{asset_path}").status_code == 200 for asset_path in asset_paths)

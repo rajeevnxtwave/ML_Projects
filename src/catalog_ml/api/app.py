@@ -7,9 +7,12 @@ from __future__ import annotations
 
 import threading
 from collections.abc import Awaitable, Callable
+from pathlib import Path
+from typing import Annotated
 
-from fastapi import FastAPI, HTTPException, Request, Response
-from fastapi.responses import JSONResponse
+from fastapi import FastAPI, HTTPException, Query, Request, Response
+from fastapi.responses import FileResponse, JSONResponse
+from fastapi.staticfiles import StaticFiles
 
 from catalog_ml.api.schemas import (
     ApplyChangeSetRequest,
@@ -22,9 +25,12 @@ from catalog_ml.api.schemas import (
     RollbackRequest,
 )
 from catalog_ml.common.config import Settings, get_settings
+from catalog_ml.common.data_loading import DataFileError
 from catalog_ml.common.logging_setup import configure_logging, get_logger
 from catalog_ml.common.reproducibility import set_global_random_seed
 from catalog_ml.improvement.workflow import ApplyChangeSetResult, MissingClassificationsError, TaxonomyWorkflow
+from catalog_ml.recommender.catalog_search import search_catalog
+from catalog_ml.recommender.data_preparation import CatalogItem
 from catalog_ml.recommender.inference import RecommendationService
 from catalog_ml.taxonomy.change_sets import ChangeSetError, ChangeSetNotFoundError
 from catalog_ml.taxonomy.models import ChangeLogEntry, ChangeSet, ChangeSetStatus, TaxonomyVersion
@@ -32,6 +38,9 @@ from catalog_ml.taxonomy.operations import TaxonomyOperationError
 from catalog_ml.taxonomy.store import TaxonomyStoreError, TaxonomyVersionNotFoundError
 
 logger = get_logger(__name__)
+
+WEB_INTERFACE_DIRECTORY = Path(__file__).parent / "static"
+MAXIMUM_CATALOG_RESULTS = 50
 
 RecommendationServiceLoader = Callable[[], RecommendationService]
 
@@ -86,6 +95,7 @@ def register_error_handlers(app: FastAPI) -> None:
     app.add_exception_handler(MissingClassificationsError, error_response(409))
     app.add_exception_handler(TaxonomyOperationError, error_response(422))
     app.add_exception_handler(FileNotFoundError, error_response(503))
+    app.add_exception_handler(DataFileError, error_response(503))
 
 
 def register_request_size_limit(app: FastAPI, max_request_bytes: int) -> None:
@@ -159,13 +169,35 @@ def register_taxonomy_routes(app: FastAPI, state: ServiceState) -> None:
 
 
 def register_recommendation_routes(app: FastAPI, state: ServiceState) -> None:
-    """Recommendation endpoint."""
+    """Recommendation and catalog lookup endpoints."""
 
     @app.post("/v1/recommendations", response_model=RecommendBatchResponse)
     def recommend(body: RecommendBatchRequest) -> RecommendBatchResponse:
         if len(body.requests) > state.settings.api.max_batch_size:
             raise HTTPException(status_code=422, detail=f"At most {state.settings.api.max_batch_size} requests per batch.")
         return RecommendBatchResponse(responses=state.recommendation_service().recommend(body.requests))
+
+    @app.get("/v1/catalog/items", response_model=list[CatalogItem])
+    def find_catalog_items(
+        query: Annotated[str, Query(max_length=200)] = "",
+        item_id: Annotated[list[int] | None, Query(max_length=MAXIMUM_CATALOG_RESULTS)] = None,
+        limit: Annotated[int, Query(ge=1, le=MAXIMUM_CATALOG_RESULTS)] = 8,
+    ) -> list[CatalogItem]:
+        """Look items up by ID, or search their titles."""
+        catalog = state.recommendation_service().catalog
+        if item_id:
+            return [catalog[requested_id] for requested_id in item_id if requested_id in catalog]
+        return search_catalog(catalog.values(), query, limit)
+
+
+def register_web_interface(app: FastAPI) -> None:
+    """Serve the browser interface at the root path and its assets under /ui."""
+
+    @app.get("/", include_in_schema=False)
+    def web_interface() -> FileResponse:
+        return FileResponse(WEB_INTERFACE_DIRECTORY / "index.html")
+
+    app.mount("/ui", StaticFiles(directory=WEB_INTERFACE_DIRECTORY), name="ui")
 
 
 def create_app(
@@ -195,4 +227,5 @@ def create_app(
 
     register_taxonomy_routes(app, state)
     register_recommendation_routes(app, state)
+    register_web_interface(app)
     return app
